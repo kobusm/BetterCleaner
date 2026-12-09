@@ -9,3 +9,5 @@ xcuserdata/
 .swiftpm/
 *.xcuserstate
 build/
+# Wrangler (Cloudflare) local cache
+.wrangler/

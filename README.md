@@ -59,6 +59,14 @@ TEAM_ID=<TEAMID> scripts/build-dmg.sh
 
 The script generates the project, archives a Release build signed with Developer ID (hardened runtime, secure timestamp), checks that the app and the helper are signed correctly, notarizes and staples the app, then builds `build/BetterCleaner-<version>.dmg` (app plus an Applications shortcut), signs, notarizes and staples that too, and runs a Gatekeeper check. The version comes from `MARKETING_VERSION` in `project.yml`. Use `SKIP_NOTARIZE=1` to try it without waiting for Apple.
 
+## Support and privacy pages
+
+Hosted on Cloudflare Pages: support at https://bettercleaner-app.pages.dev/ and privacy policy at https://bettercleaner-app.pages.dev/privacy. The app's Help menu links to both. The pages are in `site/`; after editing them, deploy with:
+
+```bash
+npx wrangler pages deploy site --project-name=bettercleaner-app --branch=main
+```
+
 ## Tests
 
 The scanning and cleaning logic lives in the `BetterCleanerKit` Swift package. Its tests use a fake home folder and never touch your real files or Trash.
@@ -88,6 +96,7 @@ BetterCleanerKit/       Swift package, no UI. Two libraries:
   System/               FullDiskAccess, DiskSpace, Spotlight last-used dates, simulators
 project.yml             XcodeGen project definition
 scripts/build-dmg.sh    Signed, notarized DMG build
+site/                   Support and privacy pages (Cloudflare Pages)
 ```
 
 To add a category, write a new `ScanProvider` (one provider can fill several categories), add it to `DiskScanner.standard`, and add rules for it (including a catch-all) to `RiskRules.json`. A test fails if a category has no catch-all rule.

@@ -1,0 +1,5 @@
+# Cloudflare Pages project: the support and privacy pages in site/.
+# Deploy: npx wrangler pages deploy site --project-name=bettercleaner-app --branch=main
+name = "bettercleaner-app"
+pages_build_output_dir = "site"
+compatibility_date = "2026-12-01"

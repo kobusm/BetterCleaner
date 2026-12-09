@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BetterCleaner — Support</title>
+<meta name="description" content="Support for BetterCleaner, a free disk cleaner for macOS that only moves files you approve to the Trash.">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="icon.png" alt="">
+    <div>
+      <h1>BetterCleaner</h1>
+      <p>Support</p>
+    </div>
+  </header>
+
+  <p>
+    BetterCleaner is a free disk cleaner for Macs running macOS 14 Sonoma or later. It scans for caches, logs,
+    old installers, large and old files, duplicates, developer junk and files left behind by apps you've removed.
+    It sorts everything into <strong>Safe</strong>, <strong>Review</strong> and <strong>Risky</strong>, and moves
+    only what you approve to the Trash. Nothing is ever deleted outright.
+  </p>
+
+  <div class="card">
+    <p><strong>Need help?</strong> Email <a href="mailto:kobus@marneweck.com">kobus@marneweck.com</a>.
+    Include your Mac model, your macOS version, the BetterCleaner version (BetterCleaner › About BetterCleaner)
+    and what you were doing when the problem happened.</p>
+  </div>
+
+  <h2>Getting started</h2>
+  <ul>
+    <li><strong>Install:</strong> open the <code>.dmg</code> and drag BetterCleaner to Applications.</li>
+    <li><strong>Full Disk Access:</strong> BetterCleaner needs it to see caches and other files in your Library.
+      The app opens the right page in System Settings › Privacy &amp; Security › Full Disk Access; switch BetterCleaner on there and relaunch it.</li>
+    <li><strong>Helper (optional):</strong> to clean system files such as <code>/Library/Caches</code>, install the helper from
+      BetterCleaner › Settings › Helper, then allow it in System Settings › General › Login Items. Without it, those items are listed but greyed out.</li>
+  </ul>
+
+  <h2>Common questions</h2>
+  <ul>
+    <li><strong>How do I get something back?</strong> Everything goes to the Trash, so open the Trash in the Dock and choose Put Back.
+      BetterCleaner's History view lists every cleanup and where each item went. Once you empty the Trash, it's gone.</li>
+    <li><strong>What does each tier mean?</strong> <em>Safe</em> items, like caches and logs, are rebuilt automatically and start checked.
+      <em>Review</em> items, like installers and duplicates, are probably unneeded but are yours to decide, so they start unchecked.
+      <em>Risky</em> items, such as files in Documents or matches by name only, start unchecked and deserve a close look.</li>
+    <li><strong>Why is an item greyed out?</strong> It belongs to an app that's open (quit the app first), or it needs the helper.</li>
+    <li><strong>Can it damage my Mac?</strong> It never touches system folders protected by macOS, your Photos, Music and TV libraries,
+      iCloud Drive, Keychains, Mail, Messages, <code>.ssh</code> or any folder that is a git repository. Settings › Protected shows the full list.</li>
+    <li><strong>How do I stop it from listing a folder?</strong> Right-click the item and choose Always Ignore, or add it in Settings › Exclusions.</li>
+    <li><strong>It still says Full Disk Access is off.</strong> Remove BetterCleaner from the Full Disk Access list in System Settings, add it again, and relaunch it.
+      This happens after replacing the app with a different build.</li>
+    <li><strong>How do I uninstall BetterCleaner?</strong> If you installed the helper, choose Remove Helper in Settings › Helper first.
+      Then quit BetterCleaner and drag it from Applications to the Trash.</li>
+  </ul>
+
+  <footer>
+    <a href="privacy.html">Privacy policy</a>
+  </footer>
+</div>
+</body>
+</html>

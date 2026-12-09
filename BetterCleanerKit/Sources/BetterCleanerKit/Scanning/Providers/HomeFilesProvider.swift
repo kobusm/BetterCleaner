@@ -5,13 +5,15 @@ import Foundation
 ///   "Install macOS …" apps in /Applications;
 /// - **large & old files**: at least the large-file size, or not opened for the old-file age
 ///   (and at least the old-file minimum size);
-/// - **`node_modules`** of projects nobody has touched for a while (reported as developer junk).
+/// - **`node_modules`** of projects nobody has touched for a while (reported as developer junk);
+/// - **duplicates**: regular files of at least the duplicate minimum size with identical content.
+///   Files in a duplicate group are not also listed as installers or large files.
 ///
 /// Skipped: `~/Library` and `~/Applications` (other categories cover them), hidden files and
 /// folders, symlinks, protected and excluded paths, and package contents (a package such as
 /// `.app` counts as one file). Inside a git repository only `node_modules` is looked at.
 public struct HomeFilesProvider: ScanProvider {
-    public let categories: [CleanupCategory] = [.installers, .largeOldFiles, .developerJunk]
+    public let categories: [CleanupCategory] = [.installers, .largeOldFiles, .duplicates, .developerJunk]
 
     static let installerExtensions: Set<String> = ["dmg", "pkg", "mpkg", "xip"]
     static let installerZipWords = ["install", "setup"]
@@ -23,6 +25,7 @@ public struct HomeFilesProvider: ScanProvider {
         .isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey, .isPackageKey,
         .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
         .contentModificationDateKey, .addedToDirectoryDateKey,
+        .fileSizeKey, .creationDateKey, .mayShareFileContentKey,
     ]
     static let keySet = Set(keys)
 
@@ -33,12 +36,21 @@ public struct HomeFilesProvider: ScanProvider {
         let home = FileSystem.canonical(context.homeDirectory)
         try walker.walk(home, depth: 0, insideRepository: false)
         try walker.findMacOSInstallers()
-        return walker.items
+
+        let groups = try DuplicateFinder.groups(in: walker.duplicateCandidates)
+        let duplicates = groups.flatMap {
+            Duplicates.items(for: $0, rules: context.rules, homeDirectory: context.homeDirectory)
+        }
+        // Files in a duplicate group are listed only under Duplicates, so the kept copy can't be
+        // trashed from another category while its copies are being trashed as duplicates.
+        let duplicateURLs = Set(duplicates.map(\.url))
+        return walker.items.filter { !duplicateURLs.contains($0.url) } + duplicates
     }
 
     struct Walker {
         let context: ScanContext
         var items: [ScanItem] = []
+        var duplicateCandidates: [DuplicateFile] = []
         var visited = 0
 
         init(context: ScanContext) { self.context = context }
@@ -96,6 +108,18 @@ public struct HomeFilesProvider: ScanProvider {
 
         mutating func considerFile(_ url: URL, name: String, values: URLResourceValues, isPackage: Bool) throws {
             let ext = url.pathExtension.lowercased()
+
+            if !isPackage, values.isRegularFile == true,
+               let logical = values.fileSize, Int64(logical) >= context.thresholds.duplicateMinimumBytes {
+                duplicateCandidates.append(DuplicateFile(
+                    url: url,
+                    logicalSize: Int64(logical),
+                    allocatedSize: Int64(values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? logical),
+                    created: values.creationDate,
+                    modified: values.contentModificationDate,
+                    mayShareContent: values.mayShareFileContent ?? false
+                ))
+            }
 
             if !isPackage, HomeFilesProvider.installerExtensions.contains(ext)
                 || (ext == "zip" && HomeFilesProvider.isInstallerZip(name.lowercased())) {

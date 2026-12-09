@@ -8,6 +8,7 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
     case temporaryFiles
     case installers
     case largeOldFiles
+    case duplicates
     case developerJunk
 
     public var id: String { rawValue }
@@ -19,6 +20,7 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
         case .temporaryFiles: "Temporary Files"
         case .installers: "Installers & DMGs"
         case .largeOldFiles: "Large & Old Files"
+        case .duplicates: "Duplicates"
         case .developerJunk: "Developer Junk"
         }
     }
@@ -31,6 +33,7 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
         case .temporaryFiles: "clock.badge.xmark"
         case .installers: "shippingbox"
         case .largeOldFiles: "doc.badge.clock"
+        case .duplicates: "doc.on.doc"
         case .developerJunk: "hammer"
         }
     }
@@ -74,8 +77,15 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     public let reason: String
     /// Bundle identifier of the app that owns this item, when known.
     public let ownerBundleID: String?
-    /// Shown for information only: can't be selected or cleaned (e.g. Docker's disk image).
+    /// Shown for information only: can't be selected or cleaned (e.g. Docker's disk image,
+    /// or the copy of a duplicate that is kept).
     public let isReportOnly: Bool
+    /// Labels the provider attached ("old", "duplicate", …); the rule table matches on them.
+    public let tags: Set<String>
+    /// Content hash shared by every copy in a duplicate group.
+    public let duplicateGroup: String?
+    /// For a duplicate copy: the copy that is kept. Cleaning checks it still exists first.
+    public let duplicateOf: URL?
 
     public init(
         url: URL,
@@ -87,7 +97,10 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
         tier: RiskTier,
         reason: String,
         ownerBundleID: String? = nil,
-        isReportOnly: Bool = false
+        isReportOnly: Bool = false,
+        tags: Set<String> = [],
+        duplicateGroup: String? = nil,
+        duplicateOf: URL? = nil
     ) {
         self.url = url
         self.displayName = displayName
@@ -99,5 +112,11 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
         self.reason = reason
         self.ownerBundleID = ownerBundleID
         self.isReportOnly = isReportOnly
+        self.tags = tags
+        self.duplicateGroup = duplicateGroup
+        self.duplicateOf = duplicateOf
     }
+
+    /// True for the locked, kept copy of a duplicate group.
+    public var isKeptDuplicate: Bool { duplicateGroup != nil && duplicateOf == nil }
 }

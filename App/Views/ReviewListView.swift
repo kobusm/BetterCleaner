@@ -127,7 +127,12 @@ struct ItemRow: View {
                 .monospacedDigit()
                 .frame(minWidth: 72, alignment: .trailing)
             Group {
-                if item.isReportOnly {
+                if item.isKeptDuplicate {
+                    Label("Kept", systemImage: "lock.fill")
+                        .labelStyle(.titleAndIcon)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                } else if item.isReportOnly {
                     Text("Info only")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -150,6 +155,9 @@ struct ItemRow: View {
                 NSPasteboard.general.setString(item.url.path, forType: .string)
             }
             Divider()
+            if item.duplicateGroup != nil, !item.isKeptDuplicate {
+                Button("Keep This Copy Instead") { model.keepDuplicate(item) }
+            }
             if let blockingApp, !item.isReportOnly {
                 Button("Quit \(blockingApp)") { model.quitApp(owning: item) }
             }

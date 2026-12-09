@@ -13,7 +13,7 @@ struct SettingsView: View {
             ProtectedSettings()
                 .tabItem { Label("Protected", systemImage: "lock.shield") }
         }
-        .frame(width: 560, height: 420)
+        .frame(width: 560, height: 480)
     }
 }
 
@@ -22,6 +22,7 @@ private struct ScanningSettings: View {
     @AppStorage(ScanSettings.oldFileMonthsKey) private var oldFileMonths = ScanSettings.defaultOldFileMonths
     @AppStorage(ScanSettings.oldFileMinimumMBKey) private var oldFileMinimumMB = ScanSettings.defaultOldFileMinimumMB
     @AppStorage(ScanSettings.nodeModulesDaysKey) private var nodeModulesDays = ScanSettings.defaultNodeModulesDays
+    @AppStorage(ScanSettings.duplicateMinimumMBKey) private var duplicateMinimumMB = ScanSettings.defaultDuplicateMinimumMB
 
     var body: some View {
         Form {
@@ -36,6 +37,11 @@ private struct ScanningSettings: View {
                     ForEach([10, 50, 100, 250], id: \.self) { Text(Self.megabytes($0)).tag($0) }
                 }
             }
+            Section("Duplicates") {
+                Picker("Only compare files bigger than", selection: $duplicateMinimumMB) {
+                    ForEach([1, 10, 50, 100], id: \.self) { Text(Self.megabytes($0)).tag($0) }
+                }
+            }
             Section("Developer Junk") {
                 Picker("Offer node_modules of projects untouched for", selection: $nodeModulesDays) {
                     ForEach([30, 60, 90, 180, 365], id: \.self) { Text("\($0) days").tag($0) }
@@ -47,6 +53,7 @@ private struct ScanningSettings: View {
                     oldFileMonths = ScanSettings.defaultOldFileMonths
                     oldFileMinimumMB = ScanSettings.defaultOldFileMinimumMB
                     nodeModulesDays = ScanSettings.defaultNodeModulesDays
+                    duplicateMinimumMB = ScanSettings.defaultDuplicateMinimumMB
                 }
             } footer: {
                 Text("Changes apply to the next scan.").foregroundStyle(.secondary)

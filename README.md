@@ -2,10 +2,11 @@
 
 A personal disk cleaner for macOS 14+. It scans for junk, sorts every item into **Safe / Review / Risky**, and moves only what you approve to the Trash. See [SPEC.md](SPEC.md) for the full plan.
 
-## Status: milestones 1–3 done
+## Status: milestones 1–4 done
 - Scans `~/Library/Caches`, `~/Library/Logs` (including crash reports), and old items in your temp folder.
 - **Installers & DMGs:** `.dmg`, `.pkg`, `.mpkg`, `.xip` and installer-named zips anywhere in your home folder, plus "Install macOS …" apps in /Applications. Review in Downloads/Desktop, Risky elsewhere.
 - **Large & old files:** in your home folder (not `~/Library`), files of 500 MB or more, or of 50 MB or more that haven't been opened for a year. "Opened" uses Spotlight's last-used date, and a file you just downloaded or moved doesn't count as old. Risky in Documents, Review elsewhere. Limits are in Settings › Scanning.
+- **Duplicates:** files of 1 MB or more in your home folder with identical content, matched by size, then the first and last 64 KB, then a full SHA-256. Hard links don't count. The oldest copy is kept and locked; right-click another copy and choose **Keep This Copy Instead** to change that. Copies are Review (Risky in Documents) and start unchecked. Before a copy is trashed, BetterCleaner checks that the kept copy is still there with the same size.
 - **Developer junk:** Xcode DerivedData (Safe), archives and device support (Review), simulators for OS versions no longer installed (Safe), Homebrew/pip/Yarn/CocoaPods/Go/SwiftPM/npm/Gradle download caches (Safe), `node_modules` of projects untouched for 90 days (Review), and Docker's disk image (shown for information, never cleaned).
 - **Risk rules:** every item's tier and reason come from a rule table, `BetterCleanerKit/Sources/BetterCleanerKit/Rules/RiskRules.json`. The first matching rule wins. If no rule matches, the item is marked Review rather than Safe.
 - **Review screen:** Safe items start checked, one **Clean** button, a confirmation sheet with totals by tier. Right-click an item for Quick Look, Reveal in Finder, Always Ignore, or Quit (for an app that's open).
@@ -53,6 +54,7 @@ BetterCleanerKit/       Swift package, no UI
   Scanning/             DiskScanner, ScanProvider, DirectorySizer, Providers/
   Rules/                RiskRules.json + RuleEngine
   Safety/               NeverTouchList, ExclusionList, RunningApps
+  Duplicates/           DuplicateFinder (hashing), Duplicates (items, keep another copy)
   Cleaning/             Cleaner (+ Trasher protocol)
   System/               FullDiskAccess, DiskSpace, Spotlight last-used dates, simulators
 project.yml             XcodeGen project definition

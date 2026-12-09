@@ -13,10 +13,12 @@ public struct ScanCandidate: Sendable {
     public let size: Int64?
     /// Labels set by the provider that rules can match ("old", "large", "node-modules", …).
     public let tags: Set<String>
+    /// Extra `{key}` → value replacements for the reason text (e.g. `original`).
+    public let placeholders: [String: String]
 
     public init(url: URL, name: String? = nil, category: CleanupCategory,
                 ownerBundleID: String? = nil, ageDays: Int? = nil, size: Int64? = nil,
-                tags: Set<String> = []) {
+                tags: Set<String> = [], placeholders: [String: String] = [:]) {
         self.url = url
         self.name = name ?? url.lastPathComponent
         self.category = category
@@ -24,6 +26,7 @@ public struct ScanCandidate: Sendable {
         self.ageDays = ageDays
         self.size = size
         self.tags = tags
+        self.placeholders = placeholders
     }
 }
 
@@ -48,7 +51,7 @@ public struct RiskRule: Sendable, Decodable, Equatable {
     /// Matches if the candidate has at least one of these tags.
     public let tags: Set<String>?
     public let tier: RiskTier
-    /// Shown to the user. `{days}`, `{size}` and `{name}` are filled in.
+    /// Shown to the user. `{days}`, `{size}`, `{name}` and the candidate's placeholders are filled in.
     public let reason: String
 
     public init(id: String, categories: Set<CleanupCategory>? = nil, names: [String]? = nil,
@@ -150,6 +153,9 @@ public struct RuleEngine: Sendable {
         var reason = rule.reason.replacingOccurrences(of: "{name}", with: candidate.name)
         if let days = candidate.ageDays {
             reason = reason.replacingOccurrences(of: "{days}", with: String(days))
+        }
+        for (key, value) in candidate.placeholders {
+            reason = reason.replacingOccurrences(of: "{\(key)}", with: value)
         }
         if let size = candidate.size {
             reason = reason.replacingOccurrences(

@@ -141,7 +141,7 @@ final class AppModel {
             status[category] = .scanning
         case let .finished(category, items):
             results[category, default: []] += items
-            results[category]?.sort { $0.size > $1.size }
+            sortResults(category)
             status[category] = .done
             select(items.filter { $0.tier == .safe }, true)
         case let .failed(category, message):
@@ -155,6 +155,50 @@ final class AppModel {
         scanTask = nil
         lastScanDate = Date()
         refreshDiskSpace()
+    }
+
+    /// Biggest first. Duplicates stay together: groups by space saved, kept copy first.
+    private func sortResults(_ category: CleanupCategory) {
+        guard var items = results[category] else { return }
+        if category == .duplicates {
+            var savings: [String: Int64] = [:]
+            for item in items where !item.isKeptDuplicate {
+                savings[item.duplicateGroup ?? "", default: 0] += item.size
+            }
+            items.sort { a, b in
+                let ga = a.duplicateGroup ?? "", gb = b.duplicateGroup ?? ""
+                if ga != gb {
+                    let sa = savings[ga] ?? 0, sb = savings[gb] ?? 0
+                    return sa != sb ? sa > sb : ga < gb
+                }
+                if a.isKeptDuplicate != b.isKeptDuplicate { return a.isKeptDuplicate }
+                return a.url.path < b.url.path
+            }
+        } else {
+            items.sort { $0.size > $1.size }
+        }
+        results[category] = items
+    }
+
+    // MARK: Duplicates
+
+    /// Makes `item` the copy that's kept in its duplicate group.
+    func keepDuplicate(_ item: ScanItem) {
+        guard item.duplicateGroup != nil, let items = results[.duplicates] else { return }
+        results[.duplicates] = Duplicates.keep(
+            item, in: items, rules: .bundled,
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser
+        )
+        selection.remove(item.id)
+        sortResults(.duplicates)
+    }
+
+    /// Drops kept copies whose group has no other copies left (e.g. after cleaning them).
+    private func pruneLoneKeptDuplicates() {
+        guard let items = results[.duplicates] else { return }
+        var copies: [String: Int] = [:]
+        for item in items where !item.isKeptDuplicate { copies[item.duplicateGroup ?? "", default: 0] += 1 }
+        results[.duplicates] = items.filter { !$0.isKeptDuplicate || copies[$0.duplicateGroup ?? "", default: 0] > 0 }
     }
 
     // MARK: Cleaning
@@ -182,6 +226,7 @@ final class AppModel {
                 results[category]?.removeAll { removed.contains($0.id) }
             }
             selection.subtract(removed)
+            pruneLoneKeptDuplicates()
             lastOutcome = outcome
             isCleaning = false
             cleaningProgress = nil
@@ -202,9 +247,10 @@ final class AppModel {
         // Drop matching items from the current results right away.
         let list = ExclusionList(urls: new)
         for category in results.keys {
-            results[category]?.removeAll { list.isExcluded($0.url) }
+            results[category]?.removeAll { list.isExcluded($0.url) || ($0.duplicateOf.map { list.isExcluded($0) } ?? false) }
         }
         selection = selection.filter { !list.isExcluded($0) }
+        pruneLoneKeptDuplicates()
     }
 
     /// Takes effect on the next scan.
@@ -267,11 +313,13 @@ enum ScanSettings {
     static let oldFileMonthsKey = "oldFileMonths"
     static let oldFileMinimumMBKey = "oldFileMinimumMB"
     static let nodeModulesDaysKey = "nodeModulesDays"
+    static let duplicateMinimumMBKey = "duplicateMinimumMB"
 
     static let defaultLargeFileMB = 500
     static let defaultOldFileMonths = 12
     static let defaultOldFileMinimumMB = 50
     static let defaultNodeModulesDays = 90
+    static let defaultDuplicateMinimumMB = 1
 
     static func thresholds(_ defaults: UserDefaults = .standard) -> ScanThresholds {
         func value(_ key: String, _ fallback: Int) -> Int {
@@ -281,7 +329,8 @@ enum ScanSettings {
             largeFileBytes: Int64(value(largeFileMBKey, defaultLargeFileMB)) * 1_000_000,
             oldFileAge: Double(value(oldFileMonthsKey, defaultOldFileMonths)) * 30.4375 * 86_400,
             oldFileMinimumBytes: Int64(value(oldFileMinimumMBKey, defaultOldFileMinimumMB)) * 1_000_000,
-            nodeModulesAge: Double(value(nodeModulesDaysKey, defaultNodeModulesDays)) * 86_400
+            nodeModulesAge: Double(value(nodeModulesDaysKey, defaultNodeModulesDays)) * 86_400,
+            duplicateMinimumBytes: Int64(value(duplicateMinimumMBKey, defaultDuplicateMinimumMB)) * 1_000_000
         )
     }
 }

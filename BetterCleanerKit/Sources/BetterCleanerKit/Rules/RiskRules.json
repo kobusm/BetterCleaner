@@ -151,6 +151,47 @@
       "reason": "Large file ({size})."
     },
     {
+      "id": "dup.kept",
+      "categories": [
+        "duplicates"
+      ],
+      "tags": [
+        "duplicate-kept"
+      ],
+      "tier": "safe",
+      "reason": "This copy is kept. Right-click another copy and choose Keep This Copy Instead to change that."
+    },
+    {
+      "id": "dup.documents",
+      "categories": [
+        "duplicates"
+      ],
+      "pathGlobs": [
+        "~/Documents/*"
+      ],
+      "tier": "risky",
+      "reason": "Same content as {original}, but this copy is in Documents."
+    },
+    {
+      "id": "dup.shared-storage",
+      "categories": [
+        "duplicates"
+      ],
+      "tags": [
+        "may-share-content"
+      ],
+      "tier": "review",
+      "reason": "Same content as {original}. It may be an APFS copy sharing storage, so removing it may free little space."
+    },
+    {
+      "id": "dup.default",
+      "categories": [
+        "duplicates"
+      ],
+      "tier": "review",
+      "reason": "Same content as {original}."
+    },
+    {
       "id": "dev.derived-data",
       "categories": [
         "developerJunk"

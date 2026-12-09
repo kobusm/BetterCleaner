@@ -46,7 +46,7 @@ final class HomeFilesProviderTests: XCTestCase {
     func testLargeFiles() async throws {
         try fixture.file("Movies/big.mov", bytes: 1_500_000, in: fixture.home)
         try fixture.file("Movies/small.mov", bytes: 200_000, in: fixture.home)
-        try fixture.file("Documents/big.psd", bytes: 1_500_000, in: fixture.home)
+        try fixture.file("Documents/big.psd", bytes: 1_500_000, fill: 0x42, in: fixture.home) // not a duplicate of big.mov
 
         let items = try await scan()
         XCTAssertEqual(names(items, .largeOldFiles), ["big.mov", "big.psd"])

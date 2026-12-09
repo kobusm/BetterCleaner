@@ -18,12 +18,12 @@ final class Fixture {
     deinit { try? FileManager.default.removeItem(at: root) }
 
     @discardableResult
-    func file(_ relative: String, bytes: Int = 4096, in base: URL? = nil) throws -> URL {
+    func file(_ relative: String, bytes: Int = 4096, fill: UInt8 = 0x41, in base: URL? = nil) throws -> URL {
         let url = (base ?? root).appending(path: relative)
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true
         )
-        try Data(repeating: 0x41, count: bytes).write(to: url)
+        try Data(repeating: fill, count: bytes).write(to: url)
         return url
     }
 

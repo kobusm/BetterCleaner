@@ -42,6 +42,7 @@ public enum CleanError: LocalizedError, Equatable {
     case excluded
     case appRunning(String)
     case reportOnly
+    case keptCopyMissing
 
     public var errorDescription: String? {
         switch self {
@@ -50,6 +51,7 @@ public enum CleanError: LocalizedError, Equatable {
         case .excluded: "The item is on your exclusion list and was left alone."
         case let .appRunning(name): "\(name) is open. Quit it and clean again."
         case .reportOnly: "This item is shown for information only and can't be cleaned here."
+        case .keptCopyMissing: "The copy being kept is gone or has changed, so this copy was left alone."
         }
     }
 }
@@ -118,5 +120,18 @@ public struct Cleaner: Sendable {
         guard !neverTouch.isProtected(url) else { throw CleanError.protected }
         guard !exclusions.isExcluded(url) else { throw CleanError.excluded }
         if let app = runningApps().blockingApp(for: item) { throw CleanError.appRunning(app) }
+        if let kept = item.duplicateOf, !Self.isSameSizeFile(kept, as: url) {
+            throw CleanError.keptCopyMissing
+        }
+    }
+
+    /// The kept copy must still exist, still be a file, and still have the same size.
+    static func isSameSizeFile(_ kept: URL, as copy: URL) -> Bool {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
+        guard kept.standardizedFileURL != copy.standardizedFileURL,
+              let a = try? kept.resourceValues(forKeys: keys), a.isRegularFile == true,
+              let b = try? copy.resourceValues(forKeys: keys)
+        else { return false }
+        return a.fileSize == b.fileSize
     }
 }

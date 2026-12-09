@@ -10,17 +10,21 @@ public struct ScanThresholds: Sendable, Equatable {
     public var oldFileMinimumBytes: Int64
     /// `node_modules` is offered once its project hasn't changed for this long.
     public var nodeModulesAge: TimeInterval
+    /// Smaller files are not checked for duplicates.
+    public var duplicateMinimumBytes: Int64
 
     public init(
         largeFileBytes: Int64 = 500 * 1_000_000,
         oldFileAge: TimeInterval = 365 * 86_400,
         oldFileMinimumBytes: Int64 = 50 * 1_000_000,
-        nodeModulesAge: TimeInterval = 90 * 86_400
+        nodeModulesAge: TimeInterval = 90 * 86_400,
+        duplicateMinimumBytes: Int64 = 1_000_000
     ) {
         self.largeFileBytes = largeFileBytes
         self.oldFileAge = oldFileAge
         self.oldFileMinimumBytes = oldFileMinimumBytes
         self.nodeModulesAge = nodeModulesAge
+        self.duplicateMinimumBytes = duplicateMinimumBytes
     }
 
     public static let standard = ScanThresholds()
@@ -113,7 +117,8 @@ public struct ScanContext: Sendable {
             tier: classification.tier,
             reason: classification.reason,
             ownerBundleID: candidate.ownerBundleID,
-            isReportOnly: isReportOnly
+            isReportOnly: isReportOnly,
+            tags: candidate.tags
         )
     }
 }

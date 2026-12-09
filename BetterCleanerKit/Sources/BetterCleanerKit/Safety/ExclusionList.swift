@@ -1,4 +1,5 @@
 import Foundation
+import BetterCleanerShared
 
 /// Files and folders the user told BetterCleaner to ignore forever.
 /// An item is excluded if it is, is inside, or contains an excluded path

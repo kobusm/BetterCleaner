@@ -31,6 +31,8 @@ final class AppModel {
     private(set) var exclusions: [URL] = ExclusionStore.load()
     /// Apps open right now; their items can't be selected.
     private(set) var runningApps: RunningApps = RunningAppsReader.current()
+    /// The privileged helper that cleans system folders.
+    let helper = HelperManager()
 
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
@@ -77,9 +79,9 @@ final class AppModel {
     /// Name of the open app that owns this item, if any.
     func blockingApp(for item: ScanItem) -> String? { runningApps.blockingApp(for: item) }
 
-    /// Not report-only and not owned by an open app.
+    /// Not report-only, not owned by an open app, and cleanable with the access we have.
     func isSelectable(_ item: ScanItem) -> Bool {
-        !item.isReportOnly && blockingApp(for: item) == nil
+        !item.isReportOnly && blockingApp(for: item) == nil && (!item.needsAdmin || helper.isEnabled)
     }
 
     func isSelected(_ item: ScanItem) -> Bool {
@@ -213,7 +215,8 @@ final class AppModel {
         let cleaner = Cleaner(
             neverTouch: context.neverTouch,
             exclusions: ExclusionList(urls: exclusions),
-            runningApps: { RunningAppsReader.current() }
+            runningApps: { RunningAppsReader.current() },
+            trasher: AppTrasher(helperEnabled: helper.isEnabled)
         )
         Task {
             let outcome = await cleaner.clean(items) { done, total in
@@ -263,6 +266,7 @@ final class AppModel {
 
     func refreshPermissions() {
         fullDiskAccess = FullDiskAccess.check()
+        helper.refresh()
     }
 
     func refreshDiskSpace() {

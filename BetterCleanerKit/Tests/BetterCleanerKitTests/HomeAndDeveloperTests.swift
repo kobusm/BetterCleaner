@@ -1,5 +1,6 @@
 import XCTest
 @testable import BetterCleanerKit
+@testable import BetterCleanerShared
 
 /// Small thresholds so tests can use small files.
 private let testThresholds = ScanThresholds(

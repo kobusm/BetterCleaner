@@ -30,6 +30,7 @@ public struct DiskScanner: Sendable {
         DeveloperJunkProvider(),
         HomeFilesProvider(),
         AppLeftoversProvider(),
+        SystemFilesProvider(),
     ])
 
     public func scan(context: ScanContext) -> AsyncStream<ScanEvent> {

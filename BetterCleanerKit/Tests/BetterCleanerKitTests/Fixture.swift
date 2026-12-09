@@ -1,5 +1,6 @@
 import Foundation
 @testable import BetterCleanerKit
+@testable import BetterCleanerShared
 
 /// A throwaway folder tree under the system temp dir, deleted when the fixture is released.
 final class Fixture {
@@ -8,6 +9,7 @@ final class Fixture {
     var tmp: URL { root.appending(path: "tmp", directoryHint: .isDirectory) }
     var applications: URL { root.appending(path: "Applications", directoryHint: .isDirectory) }
     var systemLibrary: URL { root.appending(path: "SystemLibrary", directoryHint: .isDirectory) }
+    var systemVar: URL { root.appending(path: "var", directoryHint: .isDirectory) }
 
     init() throws {
         root = FileManager.default.temporaryDirectory
@@ -77,6 +79,7 @@ final class Fixture {
             simulators: FixedSimulatorListing(simulators),
             appSearchDirectories: [applications],
             systemLibraryDirectory: systemLibrary,
+            systemVarDirectory: systemVar,
             appLocator: FixedAppLocator(installedElsewhere),
             ignoredBundleIDs: ignoring
         )

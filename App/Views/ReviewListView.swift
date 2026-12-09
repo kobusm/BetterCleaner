@@ -112,6 +112,9 @@ struct ItemRow: View {
                 if let blockingApp, !item.isReportOnly {
                     Text("\(blockingApp) is open. Quit it to clean this.")
                         .font(.caption).foregroundStyle(.orange).lineLimit(1)
+                } else if item.needsAdmin, !model.helper.isEnabled {
+                    Text("Needs the BetterCleaner helper (Settings › Helper).")
+                        .font(.caption).foregroundStyle(.orange).lineLimit(1)
                 } else {
                     Text(item.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }

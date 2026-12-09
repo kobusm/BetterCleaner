@@ -1,4 +1,5 @@
 import SwiftUI
+import ServiceManagement
 import UniformTypeIdentifiers
 import BetterCleanerKit
 
@@ -12,6 +13,8 @@ struct SettingsView: View {
                 .tabItem { Label("Exclusions", systemImage: "eye.slash") }
             ProtectedSettings()
                 .tabItem { Label("Protected", systemImage: "lock.shield") }
+            HelperSettings()
+                .tabItem { Label("Helper", systemImage: "key") }
         }
         .frame(width: 560, height: 480)
     }
@@ -141,5 +144,53 @@ private struct ProtectedSettings: View {
             .listStyle(.bordered(alternatesRowBackgrounds: true))
         }
         .padding(20)
+    }
+}
+
+/// Install, check and remove the privileged helper.
+private struct HelperSettings: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let helper = model.helper
+        Form {
+            Section {
+                LabeledContent("Status") {
+                    HStack(spacing: 6) {
+                        Image(systemName: helper.isEnabled ? "checkmark.circle.fill" : "exclamationmark.circle")
+                            .foregroundStyle(helper.isEnabled ? Color.green : Color.orange)
+                        Text(helper.statusText).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                if let error = helper.lastError {
+                    Text(error).font(.caption).foregroundStyle(.red)
+                }
+                HStack {
+                    switch helper.status {
+                    case .enabled:
+                        Button("Remove Helper", role: .destructive) { helper.uninstall() }
+                    case .requiresApproval:
+                        Button("Open Login Items…") { helper.openLoginItems() }
+                        Button("Check Again") { helper.refresh() }
+                    default:
+                        Button("Install Helper…") { helper.install() }
+                    }
+                }
+            } footer: {
+                Text("""
+                The helper lets BetterCleaner clean system-wide caches and logs, old files in \
+                /private/var/tmp, launch daemons left by removed apps, and apps in /Applications owned by \
+                the system. It runs as an administrator, but it can only move items from those folders into \
+                your Trash, never delete them, and it refuses anything macOS protects. \
+                macOS asks you to allow it once in System Settings › General › Login Items.
+                """)
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { helper.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            helper.refresh()
+        }
     }
 }

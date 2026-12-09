@@ -1,4 +1,6 @@
 import Foundation
+// Apps that import BetterCleanerKit also see NeverTouchList and the helper protocol.
+@_exported import BetterCleanerShared
 
 /// Limits the user can change in Settings › Scanning.
 public struct ScanThresholds: Sendable, Equatable {
@@ -42,8 +44,10 @@ public struct ScanContext: Sendable {
     public var applicationsDirectory: URL
     /// Folders searched for installed apps (for app leftovers).
     public var appSearchDirectories: [URL]
-    /// The system Library folder (`/Library`), for launch daemons.
+    /// The system Library folder (`/Library`), for launch daemons and system caches and logs.
     public var systemLibraryDirectory: URL
+    /// `/private/var`, for system logs and temporary files.
+    public var systemVarDirectory: URL
     /// Asks Launch Services whether an app is installed anywhere else.
     public var appLocator: any AppLocating
     public var now: Date
@@ -71,6 +75,7 @@ public struct ScanContext: Sendable {
         simulators: any SimulatorListing = SimctlSimulatorListing(),
         appSearchDirectories: [URL]? = nil,
         systemLibraryDirectory: URL = URL(fileURLWithPath: "/Library", isDirectory: true),
+        systemVarDirectory: URL = URL(fileURLWithPath: "/private/var", isDirectory: true),
         appLocator: any AppLocating = LaunchServicesAppLocator(),
         ignoredBundleIDs: Set<String> = [],
         minimumTemporaryFileAge: TimeInterval = 3 * 24 * 60 * 60
@@ -84,6 +89,7 @@ public struct ScanContext: Sendable {
             URL(fileURLWithPath: "/System/Applications", isDirectory: true),
         ]
         self.systemLibraryDirectory = systemLibraryDirectory
+        self.systemVarDirectory = systemVarDirectory
         self.appLocator = appLocator
         self.now = now
         self.neverTouch = neverTouch
@@ -138,7 +144,8 @@ public struct ScanContext: Sendable {
             reason: classification.reason,
             ownerBundleID: candidate.ownerBundleID,
             isReportOnly: isReportOnly,
-            tags: candidate.tags
+            tags: candidate.tags,
+            needsAdmin: !FileSystem.canCurrentUserMove(candidate.url)
         )
     }
 }
@@ -181,6 +188,23 @@ enum FileSystem {
     static func looksLikeBundleID(_ name: String) -> Bool {
         let parts = name.split(separator: ".")
         return parts.count >= 2 && !name.contains(" ") && name.first?.isLetter == true
+    }
+
+    /// Whether this user could move `url` to the Trash without admin rights.
+    /// Mirrors the kernel's rename checks: write access to the parent folder, the sticky-bit
+    /// owner rule (as in /private/var/tmp), and write access to a folder being moved.
+    static func canCurrentUserMove(_ url: URL) -> Bool {
+        let path = url.path
+        let parent = url.deletingLastPathComponent().path
+        var item = stat()
+        var folder = stat()
+        guard lstat(path, &item) == 0, stat(parent, &folder) == 0 else { return true } // gone: let cleaning report it
+        let uid = getuid()
+        if uid == 0 { return true }
+        guard access(parent, W_OK) == 0 else { return false }
+        if folder.st_mode & S_ISVTX != 0, folder.st_uid != uid, item.st_uid != uid { return false }
+        if (item.st_mode & S_IFMT) == S_IFDIR, access(path, W_OK) != 0 { return false }
+        return true
     }
 
     /// Resolves symlinks (e.g. /var → /private/var) so walked paths are canonical.

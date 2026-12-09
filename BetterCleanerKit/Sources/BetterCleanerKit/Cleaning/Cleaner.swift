@@ -1,4 +1,5 @@
 import Foundation
+import BetterCleanerShared
 
 /// Moves a file or folder to the Trash. A protocol so tests never touch the real Trash.
 public protocol Trasher: Sendable {

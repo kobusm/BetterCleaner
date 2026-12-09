@@ -21,6 +21,8 @@ struct UninstallerView: View {
         .task {
             if uninstaller.apps.isEmpty { uninstaller.loadApps(ownBundleIDs: model.ownBundleIDs) }
         }
+        .onAppear { uninstaller.helperEnabled = model.helper.isEnabled }
+        .onChange(of: model.helper.isEnabled) { uninstaller.helperEnabled = model.helper.isEnabled }
         .onChange(of: uninstaller.selectedAppURL) {
             uninstaller.loadPlan(exclusions: model.exclusions, ownBundleIDs: model.ownBundleIDs)
         }
@@ -130,12 +132,18 @@ private struct PlanRow: View {
             ))
             .labelsHidden()
             .toggleStyle(.checkbox)
+            .disabled(!uninstaller.canSelect(item))
 
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable().frame(width: 18, height: 18)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.displayName).lineLimit(1).truncationMode(.middle)
-                Text(item.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if uninstaller.canSelect(item) {
+                    Text(item.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                } else {
+                    Text("Needs the BetterCleaner helper (Settings › Helper).")
+                        .font(.caption).foregroundStyle(.orange).lineLimit(1)
+                }
             }
             Spacer()
             Text(Bytes.string(item.size)).monospacedDigit().frame(minWidth: 72, alignment: .trailing)

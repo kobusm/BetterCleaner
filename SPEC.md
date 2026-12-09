@@ -56,7 +56,7 @@ Every item shows its tier badge and a one-line reason from the rule that matched
 ## 6. Deletion
 - **Everything goes to the Trash.** Nothing is deleted outright.
   - User-owned files use `FileManager.trashItem(at:resultingItemURL:)`.
-  - Root-owned files go through the helper, which moves them to `/.Trashes/<uid>/` on the boot volume so they still show in the user's Trash.
+  - Root-owned files go through the helper, which moves them into the calling user's `~/.Trash` (on the boot volume that *is* the Trash Finder shows; `/.Trashes/<uid>` is only used on other volumes). The move is a single `renameatx_np(RENAME_EXCL)` between folder descriptors opened with `O_NOFOLLOW`, so nothing can be swapped for a symlink between the check and the move.
 - Every path is checked again just before it is moved (it still exists, is not on the never-touch list, is not excluded, and its app is not running).
 
 ## 7. UI
@@ -84,6 +84,8 @@ BetterCleaner.app
 - `ScanProvider` protocol: `func scan(context) async throws -> [ScanItem]`. `DiskScanner` runs all providers in parallel and reports progress as an `AsyncStream<ScanEvent>`. Each category is one provider, so new categories can be added without touching the rest.
 - Scanning, safety and cleaning logic live in the `BetterCleanerKit` Swift package (no UI, unit-tested); the app target holds SwiftUI views and SwiftData history.
 - The helper's only XPC method is `moveToTrash(paths:)`. It runs the same never-touch and SIP checks itself and never trusts the app's checks alone.
+- The helper only acts inside `/Library/Caches`, `/Library/Logs`, `/Library/LaunchDaemons`, `/Library/LaunchAgents`, `/private/var/log`, `/private/var/tmp` and on `.app` bundles in `/Applications` (one folder deep at most). It refuses the folders themselves, `..` and relative paths, symlinked parents that lead elsewhere, anything with the SIP `restricted` flag on it or inside it, and anything on the never-touch list of the calling user.
+- Both ends check signatures: the helper only accepts `com.bettercleaner.app` signed by its own team (and accepts nothing if it has no team signature), and the app only talks to `com.bettercleaner.helper` signed by its team. The helper exits after 30 s idle so an updated app gets its updated helper.
 
 ## 9. Milestones
 1. ✅ Project skeleton, Full Disk Access onboarding, scanner engine, and Caches/Logs/Temp (user level) with Trash deletion and History.
@@ -91,7 +93,7 @@ BetterCleaner.app
 3. ✅ Installers/DMGs, Large & old, Developer junk.
 4. ✅ Duplicates.
 5. ✅ App leftovers and uninstaller.
-6. Privileged helper and system paths.
+6. ✅ Privileged helper and system paths.
 7. Menu bar extra, notarized DMG build.
 
 ## 10. Open questions (later)

@@ -52,6 +52,8 @@ public struct NeverTouchList: Sendable {
     static let absoluteStructural = [
         "/", "/Applications", "/Library", "/Library/Caches", "/Library/Logs",
         "/Users", "/private", "/private/var", "/private/tmp", "/private/var/folders", "/Volumes",
+        "/private/var/log", "/private/var/tmp", "/Library/LaunchAgents", "/Library/LaunchDaemons",
+        "/Library/Application Support", "/Library/Preferences",
     ]
 
     public init(homeDirectory: URL, temporaryDirectory: URL? = nil, additionalProtectedPaths: [URL] = []) {

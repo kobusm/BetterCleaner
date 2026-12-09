@@ -1,4 +1,5 @@
 import Foundation
+import BetterCleanerShared
 
 /// What a provider found, before it has a tier. The rule engine decides tier and reason.
 public struct ScanCandidate: Sendable {

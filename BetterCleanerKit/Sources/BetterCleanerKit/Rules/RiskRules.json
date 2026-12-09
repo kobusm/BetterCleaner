@@ -2,6 +2,53 @@
   "version": 1,
   "rules": [
     {
+      "id": "caches.system",
+      "categories": [
+        "caches"
+      ],
+      "tags": [
+        "system"
+      ],
+      "tier": "review",
+      "reason": "System-wide cache shared by every user. Rebuilt automatically, but a background service may need a restart. Needs the BetterCleaner helper."
+    },
+    {
+      "id": "logs.system-crash",
+      "categories": [
+        "logs"
+      ],
+      "tags": [
+        "system"
+      ],
+      "names": [
+        "DiagnosticReports"
+      ],
+      "tier": "safe",
+      "reason": "Old crash and hang reports for all users. Only useful when reporting a bug. Needs the BetterCleaner helper."
+    },
+    {
+      "id": "logs.system",
+      "categories": [
+        "logs"
+      ],
+      "tags": [
+        "system"
+      ],
+      "tier": "safe",
+      "reason": "System log no longer being written to. Only useful for troubleshooting. Needs the BetterCleaner helper."
+    },
+    {
+      "id": "temp.system",
+      "categories": [
+        "temporaryFiles"
+      ],
+      "tags": [
+        "system"
+      ],
+      "tier": "review",
+      "reason": "System temporary item untouched for {days} days. Usually leftover, but an installer may still need it. Needs the BetterCleaner helper."
+    },
+    {
       "id": "caches.apple-account-services",
       "categories": [
         "caches"

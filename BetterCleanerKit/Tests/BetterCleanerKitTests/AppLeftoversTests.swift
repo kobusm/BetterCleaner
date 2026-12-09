@@ -1,5 +1,6 @@
 import XCTest
 @testable import BetterCleanerKit
+@testable import BetterCleanerShared
 
 final class LeftoverNameTests: XCTestCase {
     func id(_ name: String) -> String? { AppInventory.bundleID(fromLeftoverName: name) }

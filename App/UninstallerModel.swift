@@ -33,7 +33,7 @@ final class UninstallerModel {
         return apps.filter { $0.name.localizedCaseInsensitiveContains(query) }
     }
 
-    var selectedPlanItems: [ScanItem] { plan.filter { planSelection.contains($0.id) } }
+    var selectedPlanItems: [ScanItem] { plan.filter { planSelection.contains($0.id) && canSelect($0) } }
     var selectedPlanBytes: Int64 { selectedPlanItems.reduce(0) { $0 + $1.size } }
 
     // MARK: Apps
@@ -77,6 +77,11 @@ final class UninstallerModel {
 
     // MARK: Plan
 
+    /// Whether the privileged helper is installed; items needing admin rights are off without it.
+    var helperEnabled = false
+
+    func canSelect(_ item: ScanItem) -> Bool { !item.needsAdmin || helperEnabled }
+
     func loadPlan(exclusions: [URL], ownBundleIDs: Set<String>) {
         planTask?.cancel()
         plan = []
@@ -96,7 +101,7 @@ final class UninstallerModel {
             case let .success(items):
                 plan = items
                 // Default: everything except Risky.
-                planSelection = Set(items.filter { $0.tier != .risky }.map(\.id))
+                planSelection = Set(items.filter { $0.tier != .risky && canSelect($0) }.map(\.id))
             case let .failure(error):
                 planError = error.localizedDescription
             }
@@ -107,7 +112,7 @@ final class UninstallerModel {
     func isPlanItemSelected(_ item: ScanItem) -> Bool { planSelection.contains(item.id) }
 
     func setPlanItem(_ item: ScanItem, selected: Bool) {
-        if selected { planSelection.insert(item.id) } else { planSelection.remove(item.id) }
+        if selected, canSelect(item) { planSelection.insert(item.id) } else { planSelection.remove(item.id) }
     }
 
     // MARK: Uninstalling
@@ -131,7 +136,8 @@ final class UninstallerModel {
             let cleaner = Cleaner(
                 neverTouch: context.neverTouch,
                 exclusions: ExclusionList(urls: exclusions),
-                runningApps: { RunningAppsReader.current() }
+                runningApps: { RunningAppsReader.current() },
+                trasher: AppTrasher(helperEnabled: helperEnabled)
             )
             let outcome = await cleaner.clean(items)
             HistoryRecorder.record(outcome, in: modelContext)

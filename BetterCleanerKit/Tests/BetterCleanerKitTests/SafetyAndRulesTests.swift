@@ -1,5 +1,6 @@
 import XCTest
 @testable import BetterCleanerKit
+@testable import BetterCleanerShared
 
 final class RuleEngineTests: XCTestCase {
     let home = URL(fileURLWithPath: "/Users/test")

@@ -1,4 +1,5 @@
 import Foundation
+import BetterCleanerShared
 
 /// Developer tool data in fixed locations:
 /// Xcode DerivedData, archives and device support; simulators whose OS is no longer installed;

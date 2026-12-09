@@ -93,6 +93,8 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     public let duplicateGroup: String?
     /// For a duplicate copy: the copy that is kept. Cleaning checks it still exists first.
     public let duplicateOf: URL?
+    /// The current user can't move this item; it needs the privileged helper.
+    public let needsAdmin: Bool
 
     public init(
         url: URL,
@@ -107,7 +109,8 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
         isReportOnly: Bool = false,
         tags: Set<String> = [],
         duplicateGroup: String? = nil,
-        duplicateOf: URL? = nil
+        duplicateOf: URL? = nil,
+        needsAdmin: Bool = false
     ) {
         self.url = url
         self.displayName = displayName
@@ -122,6 +125,7 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
         self.tags = tags
         self.duplicateGroup = duplicateGroup
         self.duplicateOf = duplicateOf
+        self.needsAdmin = needsAdmin
     }
 
     /// True for the locked, kept copy of a duplicate group.

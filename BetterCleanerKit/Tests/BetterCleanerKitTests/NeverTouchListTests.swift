@@ -1,5 +1,6 @@
 import XCTest
 @testable import BetterCleanerKit
+@testable import BetterCleanerShared
 
 final class NeverTouchListTests: XCTestCase {
     var fixture: Fixture!

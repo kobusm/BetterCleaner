@@ -3,7 +3,8 @@ import Foundation
 /// Items in the user's temp folder (`$TMPDIR`, under /var/folders) that nothing has touched recently.
 /// A folder counts as untouched only if nothing inside it changed either.
 public struct TemporaryFilesProvider: ScanProvider {
-    public let category = CleanupCategory.temporaryFiles
+    public let categories: [CleanupCategory] = [.temporaryFiles]
+    let category = CleanupCategory.temporaryFiles
 
     public init() {}
 

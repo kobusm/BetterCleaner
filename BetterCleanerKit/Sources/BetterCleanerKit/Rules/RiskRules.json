@@ -3,49 +3,237 @@
   "rules": [
     {
       "id": "caches.apple-account-services",
-      "categories": ["caches"],
-      "names": ["CloudKit", "FamilyCircle", "GeoServices", "com.apple.bird", "com.apple.akd", "com.apple.nsurlsessiond"],
+      "categories": [
+        "caches"
+      ],
+      "names": [
+        "CloudKit",
+        "FamilyCircle",
+        "GeoServices",
+        "com.apple.bird",
+        "com.apple.akd",
+        "com.apple.nsurlsessiond"
+      ],
       "tier": "review",
       "reason": "Used by iCloud, account or download services. Rebuilt automatically, but syncing or downloads may pause until it is."
     },
     {
       "id": "caches.apple",
-      "categories": ["caches"],
-      "namePrefixes": ["com.apple."],
+      "categories": [
+        "caches"
+      ],
+      "namePrefixes": [
+        "com.apple."
+      ],
       "tier": "review",
       "reason": "macOS component cache. Rebuilt automatically, but a service may need a restart."
     },
     {
       "id": "caches.default",
-      "categories": ["caches"],
+      "categories": [
+        "caches"
+      ],
       "tier": "safe",
       "reason": "App cache. Rebuilt automatically when the app needs it."
     },
     {
       "id": "logs.crash-reports",
-      "categories": ["logs"],
-      "names": ["DiagnosticReports", "CrashReporter"],
+      "categories": [
+        "logs"
+      ],
+      "names": [
+        "DiagnosticReports",
+        "CrashReporter"
+      ],
       "tier": "safe",
       "reason": "Crash and hang reports. Only needed if you're sending them to a developer."
     },
     {
       "id": "logs.default",
-      "categories": ["logs"],
+      "categories": [
+        "logs"
+      ],
       "tier": "safe",
       "reason": "Log files. Apps start new ones as needed."
     },
     {
       "id": "temp.apple",
-      "categories": ["temporaryFiles"],
-      "namePrefixes": ["com.apple."],
+      "categories": [
+        "temporaryFiles"
+      ],
+      "namePrefixes": [
+        "com.apple."
+      ],
       "tier": "review",
       "reason": "Temporary data from a macOS service, untouched for {days} days."
     },
     {
       "id": "temp.default",
-      "categories": ["temporaryFiles"],
+      "categories": [
+        "temporaryFiles"
+      ],
       "tier": "safe",
       "reason": "Temporary item, untouched for {days} days."
+    },
+    {
+      "id": "installers.macos",
+      "categories": [
+        "installers"
+      ],
+      "namePrefixes": [
+        "Install macOS"
+      ],
+      "tier": "review",
+      "reason": "macOS installer app. You can download it again from the App Store."
+    },
+    {
+      "id": "installers.downloads-desktop",
+      "categories": [
+        "installers"
+      ],
+      "pathGlobs": [
+        "~/Downloads/*",
+        "~/Desktop/*"
+      ],
+      "tier": "review",
+      "reason": "Installer file. Once the app is installed you usually don't need it."
+    },
+    {
+      "id": "installers.default",
+      "categories": [
+        "installers"
+      ],
+      "tier": "risky",
+      "reason": "Installer kept outside Downloads and Desktop. You may be keeping it on purpose."
+    },
+    {
+      "id": "large-old.documents-old",
+      "categories": [
+        "largeOldFiles"
+      ],
+      "tags": [
+        "old"
+      ],
+      "pathGlobs": [
+        "~/Documents/*"
+      ],
+      "tier": "risky",
+      "reason": "In Documents, not opened for {days} days ({size})."
+    },
+    {
+      "id": "large-old.documents-large",
+      "categories": [
+        "largeOldFiles"
+      ],
+      "pathGlobs": [
+        "~/Documents/*"
+      ],
+      "tier": "risky",
+      "reason": "Large file in Documents ({size})."
+    },
+    {
+      "id": "large-old.old",
+      "categories": [
+        "largeOldFiles"
+      ],
+      "tags": [
+        "old"
+      ],
+      "tier": "review",
+      "reason": "Not opened for {days} days ({size})."
+    },
+    {
+      "id": "large-old.default",
+      "categories": [
+        "largeOldFiles"
+      ],
+      "tier": "review",
+      "reason": "Large file ({size})."
+    },
+    {
+      "id": "dev.derived-data",
+      "categories": [
+        "developerJunk"
+      ],
+      "tags": [
+        "derived-data"
+      ],
+      "tier": "safe",
+      "reason": "Xcode build products and indexes. Rebuilt the next time you build."
+    },
+    {
+      "id": "dev.simulator",
+      "categories": [
+        "developerJunk"
+      ],
+      "tags": [
+        "unavailable-simulator"
+      ],
+      "tier": "safe",
+      "reason": "Simulator for an OS version that's no longer installed."
+    },
+    {
+      "id": "dev.package-cache",
+      "categories": [
+        "developerJunk"
+      ],
+      "tags": [
+        "package-cache"
+      ],
+      "tier": "safe",
+      "reason": "{name} download cache. Packages are downloaded again when needed."
+    },
+    {
+      "id": "dev.archive",
+      "categories": [
+        "developerJunk"
+      ],
+      "tags": [
+        "xcode-archive"
+      ],
+      "tier": "review",
+      "reason": "Xcode archive. You need it to read crash reports from that build."
+    },
+    {
+      "id": "dev.device-support",
+      "categories": [
+        "developerJunk"
+      ],
+      "tags": [
+        "device-support"
+      ],
+      "tier": "review",
+      "reason": "Debug symbols for one device OS version. Xcode copies them again when you connect that device."
+    },
+    {
+      "id": "dev.node-modules",
+      "categories": [
+        "developerJunk"
+      ],
+      "tags": [
+        "node-modules"
+      ],
+      "tier": "review",
+      "reason": "Dependencies of a project untouched for {days} days. Reinstall them with npm install."
+    },
+    {
+      "id": "dev.docker",
+      "categories": [
+        "developerJunk"
+      ],
+      "tags": [
+        "docker"
+      ],
+      "tier": "risky",
+      "reason": "Docker's disk image. Free space from Docker itself (docker system prune); deleting the file loses every image and container."
+    },
+    {
+      "id": "dev.default",
+      "categories": [
+        "developerJunk"
+      ],
+      "tier": "review",
+      "reason": "Developer tool data. Check before removing."
     }
   ]
 }

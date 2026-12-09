@@ -7,16 +7,23 @@ public struct ScanCandidate: Sendable {
     public let name: String
     public let category: CleanupCategory
     public let ownerBundleID: String?
-    /// Whole days since anything inside last changed, when known.
+    /// Whole days since it was last changed or opened, when known. Fills `{days}`.
     public let ageDays: Int?
+    /// Size in bytes, when known. Fills `{size}`.
+    public let size: Int64?
+    /// Labels set by the provider that rules can match ("old", "large", "node-modules", …).
+    public let tags: Set<String>
 
     public init(url: URL, name: String? = nil, category: CleanupCategory,
-                ownerBundleID: String? = nil, ageDays: Int? = nil) {
+                ownerBundleID: String? = nil, ageDays: Int? = nil, size: Int64? = nil,
+                tags: Set<String> = []) {
         self.url = url
         self.name = name ?? url.lastPathComponent
         self.category = category
         self.ownerBundleID = ownerBundleID
         self.ageDays = ageDays
+        self.size = size
+        self.tags = tags
     }
 }
 
@@ -38,25 +45,28 @@ public struct RiskRule: Sendable, Decodable, Equatable {
     public let extensions: Set<String>?
     /// `fnmatch` patterns matched against the full path, case-insensitive. A leading `~/` means the home folder.
     public let pathGlobs: [String]?
+    /// Matches if the candidate has at least one of these tags.
+    public let tags: Set<String>?
     public let tier: RiskTier
-    /// Shown to the user. `{days}` and `{name}` are filled in.
+    /// Shown to the user. `{days}`, `{size}` and `{name}` are filled in.
     public let reason: String
 
     public init(id: String, categories: Set<CleanupCategory>? = nil, names: [String]? = nil,
                 namePrefixes: [String]? = nil, extensions: [String]? = nil, pathGlobs: [String]? = nil,
-                tier: RiskTier, reason: String) {
+                tags: [String]? = nil, tier: RiskTier, reason: String) {
         self.id = id
         self.categories = categories
         self.names = names.map { Set($0.map { $0.lowercased() }) }
         self.namePrefixes = namePrefixes?.map { $0.lowercased() }
         self.extensions = extensions.map { Set($0.map { $0.lowercased() }) }
         self.pathGlobs = pathGlobs
+        self.tags = tags.map { Set($0) }
         self.tier = tier
         self.reason = reason
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, categories, names, namePrefixes, extensions, pathGlobs, tier, reason
+        case id, categories, names, namePrefixes, extensions, pathGlobs, tags, tier, reason
     }
 
     public init(from decoder: Decoder) throws {
@@ -74,6 +84,7 @@ public struct RiskRule: Sendable, Decodable, Equatable {
             namePrefixes: try c.decodeIfPresent([String].self, forKey: .namePrefixes),
             extensions: try c.decodeIfPresent([String].self, forKey: .extensions),
             pathGlobs: try c.decodeIfPresent([String].self, forKey: .pathGlobs),
+            tags: try c.decodeIfPresent([String].self, forKey: .tags),
             tier: tier,
             reason: try c.decode(String.self, forKey: .reason)
         )
@@ -130,22 +141,28 @@ public struct RuleEngine: Sendable {
 
     public func classify(_ candidate: ScanCandidate, homeDirectory: URL) -> Classification {
         let name = candidate.name.lowercased()
-        let path = candidate.url.standardizedFileURL.path.lowercased()
-        let home = homeDirectory.standardizedFileURL.path.lowercased()
+        let path = PathNormalizer.normalize(candidate.url.path)
+        let home = PathNormalizer.normalize(homeDirectory.path)
 
-        guard let rule = rules.first(where: { matches($0, name: name, path: path, home: home, category: candidate.category) })
+        guard let rule = rules.first(where: { matches($0, candidate, name: name, path: path, home: home) })
         else { return Self.fallback }
 
         var reason = rule.reason.replacingOccurrences(of: "{name}", with: candidate.name)
         if let days = candidate.ageDays {
             reason = reason.replacingOccurrences(of: "{days}", with: String(days))
         }
+        if let size = candidate.size {
+            reason = reason.replacingOccurrences(
+                of: "{size}", with: ByteCountFormatter.string(fromByteCount: size, countStyle: .file)
+            )
+        }
         return Classification(tier: rule.tier, reason: reason, ruleID: rule.id)
     }
 
-    private func matches(_ rule: RiskRule, name: String, path: String, home: String,
-                         category: CleanupCategory) -> Bool {
-        if let categories = rule.categories, !categories.contains(category) { return false }
+    private func matches(_ rule: RiskRule, _ candidate: ScanCandidate, name: String, path: String,
+                         home: String) -> Bool {
+        if let categories = rule.categories, !categories.contains(candidate.category) { return false }
+        if let tags = rule.tags, tags.isDisjoint(with: candidate.tags) { return false }
         if let names = rule.names, !names.contains(name) { return false }
         if let prefixes = rule.namePrefixes, !prefixes.contains(where: { name.hasPrefix($0) }) { return false }
         if let extensions = rule.extensions, !extensions.contains((name as NSString).pathExtension) { return false }

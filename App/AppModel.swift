@@ -56,17 +56,18 @@ final class AppModel {
 
     var hasResults: Bool { results.values.contains { !$0.isEmpty } }
 
+    /// Space that could be freed here (report-only items like Docker's disk image don't count).
     func reclaimable(in category: CleanupCategory) -> Int64 {
-        items(in: category).reduce(0) { $0 + $1.size }
+        items(in: category).filter { !$0.isReportOnly }.reduce(0) { $0 + $1.size }
     }
 
     func reclaimable(tier: RiskTier) -> Int64 {
-        allItems.filter { $0.tier == tier }.reduce(0) { $0 + $1.size }
+        allItems.filter { $0.tier == tier && !$0.isReportOnly }.reduce(0) { $0 + $1.size }
     }
 
-    /// Selected and not blocked by an open app.
+    /// Selected and currently cleanable.
     var selectedItems: [ScanItem] {
-        allItems.filter { selection.contains($0.id) && blockingApp(for: $0) == nil }
+        allItems.filter { selection.contains($0.id) && isSelectable($0) }
     }
 
     var selectedBytes: Int64 { selectedItems.reduce(0) { $0 + $1.size } }
@@ -76,17 +77,22 @@ final class AppModel {
     /// Name of the open app that owns this item, if any.
     func blockingApp(for item: ScanItem) -> String? { runningApps.blockingApp(for: item) }
 
+    /// Not report-only and not owned by an open app.
+    func isSelectable(_ item: ScanItem) -> Bool {
+        !item.isReportOnly && blockingApp(for: item) == nil
+    }
+
     func isSelected(_ item: ScanItem) -> Bool {
-        selection.contains(item.id) && blockingApp(for: item) == nil
+        selection.contains(item.id) && isSelectable(item)
     }
 
     func setSelected(_ item: ScanItem, _ selected: Bool) {
-        if selected, blockingApp(for: item) == nil { selection.insert(item.id) } else { selection.remove(item.id) }
+        if selected, isSelectable(item) { selection.insert(item.id) } else { selection.remove(item.id) }
     }
 
     func select(_ items: [ScanItem], _ selected: Bool) {
         if selected {
-            selection.formUnion(items.filter { blockingApp(for: $0) == nil }.map(\.id))
+            selection.formUnion(items.filter(isSelectable).map(\.id))
         } else {
             selection.subtract(items.map(\.id))
         }
@@ -94,7 +100,7 @@ final class AppModel {
 
     /// The default: Safe checked, Review and Risky unchecked.
     func selectSafeOnly() {
-        selection = Set(allItems.filter { $0.tier == .safe && blockingApp(for: $0) == nil }.map(\.id))
+        selection = Set(allItems.filter { $0.tier == .safe && isSelectable($0) }.map(\.id))
     }
 
     // MARK: Scanning
@@ -108,7 +114,11 @@ final class AppModel {
         status = Dictionary(uniqueKeysWithValues: categories.map { ($0, .scanning) })
         refreshRunningApps()
 
-        let context = ScanContext.live(ignoring: ownBundleIDs, exclusions: ExclusionList(urls: exclusions))
+        let context = ScanContext.live(
+            ignoring: ownBundleIDs,
+            exclusions: ExclusionList(urls: exclusions),
+            thresholds: ScanSettings.thresholds()
+        )
         let stream = scanner.scan(context: context)
         scanTask = Task { [weak self] in
             for await event in stream {
@@ -248,6 +258,31 @@ enum RunningAppsReader {
             apps[id] = app.localizedName ?? id
         }
         return RunningApps(apps)
+    }
+}
+
+/// Scan limits from Settings › Scanning, stored in UserDefaults.
+enum ScanSettings {
+    static let largeFileMBKey = "largeFileMB"
+    static let oldFileMonthsKey = "oldFileMonths"
+    static let oldFileMinimumMBKey = "oldFileMinimumMB"
+    static let nodeModulesDaysKey = "nodeModulesDays"
+
+    static let defaultLargeFileMB = 500
+    static let defaultOldFileMonths = 12
+    static let defaultOldFileMinimumMB = 50
+    static let defaultNodeModulesDays = 90
+
+    static func thresholds(_ defaults: UserDefaults = .standard) -> ScanThresholds {
+        func value(_ key: String, _ fallback: Int) -> Int {
+            (defaults.object(forKey: key) as? Int).map { max($0, 1) } ?? fallback
+        }
+        return ScanThresholds(
+            largeFileBytes: Int64(value(largeFileMBKey, defaultLargeFileMB)) * 1_000_000,
+            oldFileAge: Double(value(oldFileMonthsKey, defaultOldFileMonths)) * 30.4375 * 86_400,
+            oldFileMinimumBytes: Int64(value(oldFileMinimumMBKey, defaultOldFileMinimumMB)) * 1_000_000,
+            nodeModulesAge: Double(value(nodeModulesDaysKey, defaultNodeModulesDays)) * 86_400
+        )
     }
 }
 

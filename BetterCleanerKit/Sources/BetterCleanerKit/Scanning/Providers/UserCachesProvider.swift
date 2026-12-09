@@ -1,8 +1,10 @@
 import Foundation
 
 /// Each folder in `~/Library/Caches` becomes one item. Tier and reason come from the rule table.
+/// Package-manager caches (Homebrew, pip, …) are left to `DeveloperJunkProvider`.
 public struct UserCachesProvider: ScanProvider {
-    public let category = CleanupCategory.caches
+    public let categories: [CleanupCategory] = [.caches]
+    let category = CleanupCategory.caches
 
     public init() {}
 
@@ -13,7 +15,9 @@ public struct UserCachesProvider: ScanProvider {
         for child in FileSystem.children(of: root) {
             try Task.checkCancellation()
             let name = child.lastPathComponent
-            if context.ignoredBundleIDs.contains(name) || context.shouldSkip(child) { continue }
+            if context.ignoredBundleIDs.contains(name)
+                || DeveloperJunkProvider.claimedCacheFolderNames.contains(name)
+                || context.shouldSkip(child) { continue }
             guard let measurement = try FileSystem.measure(child),
                   measurement.bytes > 0,
                   !measurement.containsGitRepository

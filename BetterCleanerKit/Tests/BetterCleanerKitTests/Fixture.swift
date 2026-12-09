@@ -6,6 +6,7 @@ final class Fixture {
     let root: URL
     var home: URL { root.appending(path: "home", directoryHint: .isDirectory) }
     var tmp: URL { root.appending(path: "tmp", directoryHint: .isDirectory) }
+    var applications: URL { root.appending(path: "Applications", directoryHint: .isDirectory) }
 
     init() throws {
         root = FileManager.default.temporaryDirectory
@@ -45,8 +46,21 @@ final class Fixture {
         }
     }
 
-    func context(now: Date = Date(), ignoring: Set<String> = []) -> ScanContext {
-        ScanContext(homeDirectory: home, temporaryDirectory: tmp, now: now, ignoredBundleIDs: ignoring)
+    /// Hermetic: never asks Spotlight or runs xcrun.
+    func context(
+        now: Date = Date(),
+        ignoring: Set<String> = [],
+        thresholds: ScanThresholds = .standard,
+        lastUsed: [String: Date] = [:],
+        simulators: [SimulatorDevice] = []
+    ) -> ScanContext {
+        ScanContext(
+            homeDirectory: home, temporaryDirectory: tmp, applicationsDirectory: applications,
+            now: now, thresholds: thresholds,
+            lastUsedDates: FixedLastUsedDates(lastUsed),
+            simulators: FixedSimulatorListing(simulators),
+            ignoredBundleIDs: ignoring
+        )
     }
 }
 

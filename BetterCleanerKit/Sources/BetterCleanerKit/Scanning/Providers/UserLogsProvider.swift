@@ -2,7 +2,8 @@ import Foundation
 
 /// Each entry in `~/Library/Logs` becomes one item. Tier and reason come from the rule table.
 public struct UserLogsProvider: ScanProvider {
-    public let category = CleanupCategory.logs
+    public let categories: [CleanupCategory] = [.logs]
+    let category = CleanupCategory.logs
 
     public init() {}
 

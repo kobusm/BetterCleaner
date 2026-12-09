@@ -2,8 +2,11 @@
 
 A personal disk cleaner for macOS 14+. It scans for junk, sorts every item into **Safe / Review / Risky**, and moves only what you approve to the Trash. See [SPEC.md](SPEC.md) for the full plan.
 
-## Status: milestones 1–2 done
+## Status: milestones 1–3 done
 - Scans `~/Library/Caches`, `~/Library/Logs` (including crash reports), and old items in your temp folder.
+- **Installers & DMGs:** `.dmg`, `.pkg`, `.mpkg`, `.xip` and installer-named zips anywhere in your home folder, plus "Install macOS …" apps in /Applications. Review in Downloads/Desktop, Risky elsewhere.
+- **Large & old files:** in your home folder (not `~/Library`), files of 500 MB or more, or of 50 MB or more that haven't been opened for a year. "Opened" uses Spotlight's last-used date, and a file you just downloaded or moved doesn't count as old. Risky in Documents, Review elsewhere. Limits are in Settings › Scanning.
+- **Developer junk:** Xcode DerivedData (Safe), archives and device support (Review), simulators for OS versions no longer installed (Safe), Homebrew/pip/Yarn/CocoaPods/Go/SwiftPM/npm/Gradle download caches (Safe), `node_modules` of projects untouched for 90 days (Review), and Docker's disk image (shown for information, never cleaned).
 - **Risk rules:** every item's tier and reason come from a rule table, `BetterCleanerKit/Sources/BetterCleanerKit/Rules/RiskRules.json`. The first matching rule wins. If no rule matches, the item is marked Review rather than Safe.
 - **Review screen:** Safe items start checked, one **Clean** button, a confirmation sheet with totals by tier. Right-click an item for Quick Look, Reveal in Finder, Always Ignore, or Quit (for an app that's open).
 - **Open apps:** items that belong to an app that's open are greyed out and can't be selected, until you quit the app.
@@ -51,8 +54,8 @@ BetterCleanerKit/       Swift package, no UI
   Rules/                RiskRules.json + RuleEngine
   Safety/               NeverTouchList, ExclusionList, RunningApps
   Cleaning/             Cleaner (+ Trasher protocol)
-  System/               FullDiskAccess, DiskSpace
+  System/               FullDiskAccess, DiskSpace, Spotlight last-used dates, simulators
 project.yml             XcodeGen project definition
 ```
 
-To add a category, write a new `ScanProvider`, add it to `DiskScanner.standard`, and add rules for it (including a catch-all) to `RiskRules.json`. A test fails if a category has no catch-all rule.
+To add a category, write a new `ScanProvider` (one provider can fill several categories), add it to `DiskScanner.standard`, and add rules for it (including a catch-all) to `RiskRules.json`. A test fails if a category has no catch-all rule.

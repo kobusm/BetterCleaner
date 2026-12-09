@@ -6,6 +6,9 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
     case caches
     case logs
     case temporaryFiles
+    case installers
+    case largeOldFiles
+    case developerJunk
 
     public var id: String { rawValue }
 
@@ -14,6 +17,9 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
         case .caches: "Caches"
         case .logs: "Logs & Crash Reports"
         case .temporaryFiles: "Temporary Files"
+        case .installers: "Installers & DMGs"
+        case .largeOldFiles: "Large & Old Files"
+        case .developerJunk: "Developer Junk"
         }
     }
 
@@ -23,6 +29,9 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
         case .caches: "archivebox"
         case .logs: "doc.text.magnifyingglass"
         case .temporaryFiles: "clock.badge.xmark"
+        case .installers: "shippingbox"
+        case .largeOldFiles: "doc.badge.clock"
+        case .developerJunk: "hammer"
         }
     }
 }
@@ -57,13 +66,16 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     /// Bytes on disk (allocated size), summed over every file inside.
     public let size: Int64
     public let fileCount: Int
-    /// Most recent modification date of the item or anything inside it.
+    /// Most recent modification date of the item or anything inside it
+    /// (for large & old files: when it was last opened, if Spotlight knows).
     public let lastModified: Date?
     public let tier: RiskTier
     /// One line shown to the user explaining why this item is offered.
     public let reason: String
     /// Bundle identifier of the app that owns this item, when known.
     public let ownerBundleID: String?
+    /// Shown for information only: can't be selected or cleaned (e.g. Docker's disk image).
+    public let isReportOnly: Bool
 
     public init(
         url: URL,
@@ -74,7 +86,8 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
         lastModified: Date?,
         tier: RiskTier,
         reason: String,
-        ownerBundleID: String? = nil
+        ownerBundleID: String? = nil,
+        isReportOnly: Bool = false
     ) {
         self.url = url
         self.displayName = displayName
@@ -85,5 +98,6 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
         self.tier = tier
         self.reason = reason
         self.ownerBundleID = ownerBundleID
+        self.isReportOnly = isReportOnly
     }
 }

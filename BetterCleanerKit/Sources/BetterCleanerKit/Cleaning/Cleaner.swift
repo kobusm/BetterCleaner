@@ -41,6 +41,7 @@ public enum CleanError: LocalizedError, Equatable {
     case protected
     case excluded
     case appRunning(String)
+    case reportOnly
 
     public var errorDescription: String? {
         switch self {
@@ -48,6 +49,7 @@ public enum CleanError: LocalizedError, Equatable {
         case .protected: "The item is in a protected location and was left alone."
         case .excluded: "The item is on your exclusion list and was left alone."
         case let .appRunning(name): "\(name) is open. Quit it and clean again."
+        case .reportOnly: "This item is shown for information only and can't be cleaned here."
         }
     }
 }
@@ -108,6 +110,7 @@ public struct Cleaner: Sendable {
 
     func validate(_ item: ScanItem) throws {
         let url = item.url
+        guard !item.isReportOnly else { throw CleanError.reportOnly }
         // attributesOfItem doesn't follow symlinks, so a dangling link still counts as present.
         guard (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil else {
             throw CleanError.missing

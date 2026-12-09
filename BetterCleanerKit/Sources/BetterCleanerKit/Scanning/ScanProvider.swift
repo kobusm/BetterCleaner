@@ -1,13 +1,44 @@
 import Foundation
 
+/// Limits the user can change in Settings › Scanning.
+public struct ScanThresholds: Sendable, Equatable {
+    /// Files at least this big are "large".
+    public var largeFileBytes: Int64
+    /// Files not opened for this long are "old"…
+    public var oldFileAge: TimeInterval
+    /// …but only if they're at least this big, so the list isn't thousands of tiny files.
+    public var oldFileMinimumBytes: Int64
+    /// `node_modules` is offered once its project hasn't changed for this long.
+    public var nodeModulesAge: TimeInterval
+
+    public init(
+        largeFileBytes: Int64 = 500 * 1_000_000,
+        oldFileAge: TimeInterval = 365 * 86_400,
+        oldFileMinimumBytes: Int64 = 50 * 1_000_000,
+        nodeModulesAge: TimeInterval = 90 * 86_400
+    ) {
+        self.largeFileBytes = largeFileBytes
+        self.oldFileAge = oldFileAge
+        self.oldFileMinimumBytes = oldFileMinimumBytes
+        self.nodeModulesAge = nodeModulesAge
+    }
+
+    public static let standard = ScanThresholds()
+}
+
 /// Everything a provider needs to know about the machine. Injected so tests can use a fake home folder.
 public struct ScanContext: Sendable {
     public var homeDirectory: URL
     public var temporaryDirectory: URL
+    /// Where "Install macOS …" apps are looked for.
+    public var applicationsDirectory: URL
     public var now: Date
     public var neverTouch: NeverTouchList
     public var exclusions: ExclusionList
     public var rules: RuleEngine
+    public var thresholds: ScanThresholds
+    public var lastUsedDates: any LastUsedDateReading
+    public var simulators: any SimulatorListing
     /// Bundle IDs whose files are never offered (BetterCleaner itself).
     public var ignoredBundleIDs: Set<String>
     /// Temp items modified more recently than this are left alone.
@@ -16,30 +47,43 @@ public struct ScanContext: Sendable {
     public init(
         homeDirectory: URL,
         temporaryDirectory: URL,
+        applicationsDirectory: URL = URL(fileURLWithPath: "/Applications", isDirectory: true),
         now: Date = Date(),
         neverTouch: NeverTouchList? = nil,
         exclusions: ExclusionList = .empty,
         rules: RuleEngine = .bundled,
+        thresholds: ScanThresholds = .standard,
+        lastUsedDates: any LastUsedDateReading = SpotlightLastUsedDates(),
+        simulators: any SimulatorListing = SimctlSimulatorListing(),
         ignoredBundleIDs: Set<String> = [],
         minimumTemporaryFileAge: TimeInterval = 3 * 24 * 60 * 60
     ) {
         self.homeDirectory = homeDirectory
         self.temporaryDirectory = temporaryDirectory
+        self.applicationsDirectory = applicationsDirectory
         self.now = now
         self.neverTouch = neverTouch
             ?? NeverTouchList(homeDirectory: homeDirectory, temporaryDirectory: temporaryDirectory)
         self.exclusions = exclusions
         self.rules = rules
+        self.thresholds = thresholds
+        self.lastUsedDates = lastUsedDates
+        self.simulators = simulators
         self.ignoredBundleIDs = ignoredBundleIDs
         self.minimumTemporaryFileAge = minimumTemporaryFileAge
     }
 
     /// The real machine, for the logged-in user.
-    public static func live(ignoring bundleIDs: Set<String> = [], exclusions: ExclusionList = .empty) -> ScanContext {
+    public static func live(
+        ignoring bundleIDs: Set<String> = [],
+        exclusions: ExclusionList = .empty,
+        thresholds: ScanThresholds = .standard
+    ) -> ScanContext {
         ScanContext(
             homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
             temporaryDirectory: FileManager.default.temporaryDirectory,
             exclusions: exclusions,
+            thresholds: thresholds,
             ignoredBundleIDs: bundleIDs
         )
     }
@@ -50,8 +94,13 @@ public struct ScanContext: Sendable {
     }
 
     /// Classifies a candidate with the rule table and builds the item.
+    /// - Parameter date: overrides the measured modification date (e.g. Spotlight's last-opened date).
     public func makeItem(
-        _ candidate: ScanCandidate, displayName: String? = nil, measurement: DirectoryMeasurement
+        _ candidate: ScanCandidate,
+        displayName: String? = nil,
+        measurement: DirectoryMeasurement,
+        date: Date? = nil,
+        isReportOnly: Bool = false
     ) -> ScanItem {
         let classification = rules.classify(candidate, homeDirectory: homeDirectory)
         return ScanItem(
@@ -60,17 +109,20 @@ public struct ScanContext: Sendable {
             category: candidate.category,
             size: measurement.bytes,
             fileCount: measurement.fileCount,
-            lastModified: measurement.latestModification,
+            lastModified: date ?? measurement.latestModification,
             tier: classification.tier,
             reason: classification.reason,
-            ownerBundleID: candidate.ownerBundleID
+            ownerBundleID: candidate.ownerBundleID,
+            isReportOnly: isReportOnly
         )
     }
 }
 
-/// Finds items for one category. Add a category by adding a provider.
+/// Finds items for one or more categories. Add a category by adding a provider
+/// (or teaching an existing one, if it already walks the right folders).
 public protocol ScanProvider: Sendable {
-    var category: CleanupCategory { get }
+    /// Every category this provider can return items for.
+    var categories: [CleanupCategory] { get }
     func scan(context: ScanContext) async throws -> [ScanItem]
 }
 
@@ -83,6 +135,10 @@ enum FileSystem {
             at: url, includingPropertiesForKeys: nil, options: []
         )) ?? []
         return urls.filter { !ignoredNames.contains($0.lastPathComponent) }
+    }
+
+    static func exists(_ url: URL) -> Bool {
+        FileManager.default.fileExists(atPath: url.path)
     }
 
     /// Measures `url`; returns nil if it can't be read. Cancellation still propagates.
@@ -100,5 +156,12 @@ enum FileSystem {
     static func looksLikeBundleID(_ name: String) -> Bool {
         let parts = name.split(separator: ".")
         return parts.count >= 2 && !name.contains(" ") && name.first?.isLetter == true
+    }
+
+    /// Resolves symlinks (e.g. /var → /private/var) so walked paths are canonical.
+    static func canonical(_ url: URL) -> URL {
+        guard let resolved = realpath(url.path, nil) else { return url.standardizedFileURL }
+        defer { free(resolved) }
+        return URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
     }
 }

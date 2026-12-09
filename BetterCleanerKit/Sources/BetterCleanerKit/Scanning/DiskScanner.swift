@@ -2,7 +2,9 @@ import Foundation
 
 public enum ScanEvent: Sendable {
     case started(CleanupCategory)
+    /// Sent once per category, after every provider that covers it has finished.
     case finished(CleanupCategory, [ScanItem])
+    /// Sent instead of `finished` when every provider for the category failed.
     case failed(CleanupCategory, String)
 }
 
@@ -15,33 +17,65 @@ public struct DiskScanner: Sendable {
         self.providers = providers
     }
 
+    /// Categories covered, in sidebar order.
     public var categories: [CleanupCategory] {
-        var seen = Set<CleanupCategory>()
-        return providers.map(\.category).filter { seen.insert($0).inserted }
+        let covered = Set(providers.flatMap(\.categories))
+        return CleanupCategory.allCases.filter(covered.contains)
     }
 
-    /// Milestone 1: user-level caches, logs and temp files.
     public static let standard = DiskScanner(providers: [
         UserCachesProvider(),
         UserLogsProvider(),
         TemporaryFilesProvider(),
+        DeveloperJunkProvider(),
+        HomeFilesProvider(),
     ])
 
     public func scan(context: ScanContext) -> AsyncStream<ScanEvent> {
         let providers = self.providers
+        let categories = self.categories
         return AsyncStream { continuation in
             let task = Task.detached(priority: .userInitiated) {
-                await withTaskGroup(of: Void.self) { group in
-                    for provider in providers {
+                var pending: [CleanupCategory: Int] = [:]
+                var collected: [CleanupCategory: [ScanItem]] = [:]
+                var errors: [CleanupCategory: String] = [:]
+                var succeeded: Set<CleanupCategory> = []
+                for provider in providers {
+                    for category in provider.categories { pending[category, default: 0] += 1 }
+                }
+                for category in categories { continuation.yield(.started(category)) }
+
+                await withTaskGroup(of: (Int, Result<[ScanItem], Error>).self) { group in
+                    for (index, provider) in providers.enumerated() {
                         group.addTask {
-                            continuation.yield(.started(provider.category))
                             do {
-                                let items = try await provider.scan(context: context)
-                                continuation.yield(.finished(provider.category, items))
-                            } catch is CancellationError {
-                                // Scan was cancelled; report nothing.
+                                return (index, .success(try await provider.scan(context: context)))
                             } catch {
-                                continuation.yield(.failed(provider.category, error.localizedDescription))
+                                return (index, .failure(error))
+                            }
+                        }
+                    }
+
+                    for await (index, result) in group {
+                        if Task.isCancelled { continue }
+                        let provider = providers[index]
+                        switch result {
+                        case let .success(items):
+                            for item in items { collected[item.category, default: []].append(item) }
+                            succeeded.formUnion(provider.categories)
+                        case let .failure(error):
+                            if error is CancellationError { continue }
+                            for category in provider.categories {
+                                errors[category] = error.localizedDescription
+                            }
+                        }
+                        for category in provider.categories {
+                            pending[category, default: 1] -= 1
+                            guard pending[category] == 0 else { continue }
+                            if succeeded.contains(category) {
+                                continuation.yield(.finished(category, collected[category] ?? []))
+                            } else {
+                                continuation.yield(.failed(category, errors[category] ?? "Scan failed"))
                             }
                         }
                     }

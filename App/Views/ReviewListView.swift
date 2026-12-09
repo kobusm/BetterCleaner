@@ -70,7 +70,7 @@ private struct CategoryHeader: View {
     let items: [ScanItem]
 
     var body: some View {
-        let selectable = items.filter { model.blockingApp(for: $0) == nil }
+        let selectable = items.filter { model.isSelectable($0) }
         let allSelected = !selectable.isEmpty && selectable.allSatisfy { model.isSelected($0) }
         HStack {
             Label(category.title, systemImage: category.systemImage)
@@ -101,7 +101,7 @@ struct ItemRow: View {
             ))
             .labelsHidden()
             .toggleStyle(.checkbox)
-            .disabled(blockingApp != nil)
+            .disabled(!model.isSelectable(item))
 
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable()
@@ -109,7 +109,7 @@ struct ItemRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.displayName(for: item)).lineLimit(1)
-                if let blockingApp {
+                if let blockingApp, !item.isReportOnly {
                     Text("\(blockingApp) is open. Quit it to clean this.")
                         .font(.caption).foregroundStyle(.orange).lineLimit(1)
                 } else {
@@ -126,11 +126,19 @@ struct ItemRow: View {
             Text(Bytes.string(item.size))
                 .monospacedDigit()
                 .frame(minWidth: 72, alignment: .trailing)
-            TierBadge(tier: item.tier)
-                .frame(width: 60, alignment: .trailing)
+            Group {
+                if item.isReportOnly {
+                    Text("Info only")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                } else {
+                    TierBadge(tier: item.tier)
+                }
+            }
+            .frame(width: 60, alignment: .trailing)
         }
         .padding(.vertical, 2)
-        .opacity(blockingApp == nil ? 1 : 0.55)
+        .opacity(model.isSelectable(item) ? 1 : 0.55)
         .help("\(item.url.path)\n\(item.fileCount) files")
         .contextMenu {
             Button("Quick Look", action: onQuickLook)
@@ -142,7 +150,7 @@ struct ItemRow: View {
                 NSPasteboard.general.setString(item.url.path, forType: .string)
             }
             Divider()
-            if let blockingApp {
+            if let blockingApp, !item.isReportOnly {
                 Button("Quit \(blockingApp)") { model.quitApp(owning: item) }
             }
             Button("Always Ignore") { model.addExclusions([item.url]) }

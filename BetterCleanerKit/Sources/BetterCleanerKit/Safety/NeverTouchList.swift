@@ -6,7 +6,7 @@ import Foundation
 /// - is, is inside, or *contains* a protected location (so `~/Library` itself is protected);
 /// - is one of the standard folders (home, Documents, Caches root, …) itself;
 /// - has a library/keychain/backup bundle anywhere in its path;
-/// - is inside a git repository, or is a folder that holds one.
+/// - is inside a git repository, or is a folder that holds one (except `node_modules`, see below).
 ///
 /// Paths are compared case-insensitively (APFS default) after resolving symlinks.
 public struct NeverTouchList: Sendable {
@@ -67,17 +67,45 @@ public struct NeverTouchList: Sendable {
         structuralPaths = Set(structural.map(PathNormalizer.normalize))
     }
 
+    /// Folders that are always regenerable, even inside a git repository (they're normally
+    /// git-ignored). Only the git-repository rule is relaxed for them; every other rule still applies.
+    static let regenerableFolderNames: Set<String> = ["node_modules"]
+
     public func isProtected(_ url: URL) -> Bool {
         let path = PathNormalizer.normalize(url.path)
-        if structuralPaths.contains(path) { return true }
-
-        let components = path.split(separator: "/").map(String.init)
-        for component in components {
-            if Self.protectedComponents.contains(component) { return true }
-            if Self.protectedExtensions.contains((component as NSString).pathExtension) { return true }
-        }
-        if protectedTrees.contains(where: { PathNormalizer.overlaps($0, path) }) { return true }
+        if isProtected(normalizedPath: path) { return true }
+        if Self.regenerableFolderNames.contains(url.lastPathComponent.lowercased()) { return false }
         return isInGitRepository(url)
+    }
+
+    /// Fast check for a path that is already absolute and symlink-free, as produced by walking
+    /// from a canonical folder. Skips the git-repository check: the caller tracks that itself.
+    public func isProtected(canonicalPath: String) -> Bool {
+        var path = canonicalPath.lowercased()
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        return isProtected(normalizedPath: path)
+    }
+
+    /// For walking: may the walk go *into* this canonical folder? Unlike `isProtected`, standard
+    /// folders (Downloads, Documents, …) and parents of protected folders (`~/Music`) are fine to
+    /// look inside; only protected locations themselves and their contents are not.
+    public func blocksDescending(canonicalPath: String) -> Bool {
+        var path = canonicalPath.lowercased()
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        for component in path.split(separator: "/") {
+            if Self.protectedComponents.contains(String(component)) { return true }
+            if Self.protectedExtensions.contains((String(component) as NSString).pathExtension) { return true }
+        }
+        return protectedTrees.contains { path == $0 || path.hasPrefix($0 + "/") }
+    }
+
+    private func isProtected(normalizedPath path: String) -> Bool {
+        if structuralPaths.contains(path) { return true }
+        for component in path.split(separator: "/") {
+            if Self.protectedComponents.contains(String(component)) { return true }
+            if Self.protectedExtensions.contains((String(component) as NSString).pathExtension) { return true }
+        }
+        return protectedTrees.contains { PathNormalizer.overlaps($0, path) }
     }
 
     /// True if `url` or any parent below the home folder (or below `/` outside home) holds a `.git` entry.

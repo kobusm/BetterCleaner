@@ -47,17 +47,16 @@ final class ProviderTests: XCTestCase {
         try fixture.file("com.apple.Something/x", in: caches)
         try fixture.file("com.bettercleaner.app/x", in: caches) // the app itself
         try fixture.directory("com.empty.App", in: caches)
-        try fixture.file("Homebrew/downloads/pkg.tar.gz", in: caches)
+        try fixture.file("Homebrew/downloads/pkg.tar.gz", in: caches) // reported under Developer Junk
 
         let items = try await UserCachesProvider()
             .scan(context: fixture.context(ignoring: ["com.bettercleaner.app"]))
         let byName = Dictionary(uniqueKeysWithValues: items.map { ($0.displayName, $0) })
 
-        XCTAssertEqual(Set(byName.keys), ["com.example.App", "com.apple.Something", "Homebrew"])
+        XCTAssertEqual(Set(byName.keys), ["com.example.App", "com.apple.Something"])
         XCTAssertEqual(byName["com.example.App"]?.tier, .safe)
         XCTAssertEqual(byName["com.example.App"]?.ownerBundleID, "com.example.App")
         XCTAssertEqual(byName["com.apple.Something"]?.tier, .review)
-        XCTAssertNil(byName["Homebrew"]?.ownerBundleID)
         XCTAssertTrue(items.allSatisfy { $0.category == .caches })
     }
 
@@ -104,6 +103,7 @@ final class DiskScannerTests: XCTestCase {
     struct StubProvider: ScanProvider {
         let category: CleanupCategory
         let result: Result<[ScanItem], Error>
+        var categories: [CleanupCategory] { [category] }
         func scan(context: ScanContext) async throws -> [ScanItem] { try result.get() }
     }
 

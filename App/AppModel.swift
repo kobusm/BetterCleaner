@@ -10,7 +10,7 @@ enum CategoryStatus: Equatable {
     case failed(String)
 }
 
-/// App-wide state: scan results, what's selected, and cleaning.
+/// App-wide state: scan results, what's selected, exclusions, open apps, and cleaning.
 @MainActor
 @Observable
 final class AppModel {
@@ -27,11 +27,24 @@ final class AppModel {
     private(set) var fullDiskAccess: FullDiskAccess.Status = FullDiskAccess.check()
     private(set) var diskSpace: DiskSpace? = DiskSpace.current()
 
+    /// Folders and files the user never wants offered. Saved in UserDefaults.
+    private(set) var exclusions: [URL] = ExclusionStore.load()
+    /// Apps open right now; their items can't be selected.
+    private(set) var runningApps: RunningApps = RunningAppsReader.current()
+
     @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
     let scanner = DiskScanner.standard
-    let context = ScanContext.live(
-        ignoring: Set([Bundle.main.bundleIdentifier].compactMap { $0 })
-    )
+    let ownBundleIDs = Set([Bundle.main.bundleIdentifier].compactMap { $0 })
+
+    init() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            workspaceObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshRunningApps() }
+            })
+        }
+    }
 
     var categories: [CleanupCategory] { scanner.categories }
 
@@ -51,26 +64,37 @@ final class AppModel {
         allItems.filter { $0.tier == tier }.reduce(0) { $0 + $1.size }
     }
 
-    var selectedItems: [ScanItem] { allItems.filter { selection.contains($0.id) } }
+    /// Selected and not blocked by an open app.
+    var selectedItems: [ScanItem] {
+        allItems.filter { selection.contains($0.id) && blockingApp(for: $0) == nil }
+    }
 
     var selectedBytes: Int64 { selectedItems.reduce(0) { $0 + $1.size } }
 
     // MARK: Selection
 
-    func isSelected(_ item: ScanItem) -> Bool { selection.contains(item.id) }
+    /// Name of the open app that owns this item, if any.
+    func blockingApp(for item: ScanItem) -> String? { runningApps.blockingApp(for: item) }
+
+    func isSelected(_ item: ScanItem) -> Bool {
+        selection.contains(item.id) && blockingApp(for: item) == nil
+    }
 
     func setSelected(_ item: ScanItem, _ selected: Bool) {
-        if selected { selection.insert(item.id) } else { selection.remove(item.id) }
+        if selected, blockingApp(for: item) == nil { selection.insert(item.id) } else { selection.remove(item.id) }
     }
 
     func select(_ items: [ScanItem], _ selected: Bool) {
-        let ids = items.map(\.id)
-        if selected { selection.formUnion(ids) } else { selection.subtract(ids) }
+        if selected {
+            selection.formUnion(items.filter { blockingApp(for: $0) == nil }.map(\.id))
+        } else {
+            selection.subtract(items.map(\.id))
+        }
     }
 
     /// The default: Safe checked, Review and Risky unchecked.
     func selectSafeOnly() {
-        selection = Set(allItems.filter { $0.tier == .safe }.map(\.id))
+        selection = Set(allItems.filter { $0.tier == .safe && blockingApp(for: $0) == nil }.map(\.id))
     }
 
     // MARK: Scanning
@@ -82,7 +106,9 @@ final class AppModel {
         selection = []
         lastOutcome = nil
         status = Dictionary(uniqueKeysWithValues: categories.map { ($0, .scanning) })
+        refreshRunningApps()
 
+        let context = ScanContext.live(ignoring: ownBundleIDs, exclusions: ExclusionList(urls: exclusions))
         let stream = scanner.scan(context: context)
         scanTask = Task { [weak self] in
             for await event in stream {
@@ -129,7 +155,12 @@ final class AppModel {
         isCleaning = true
         cleaningProgress = (0, items.count)
 
-        let cleaner = Cleaner(neverTouch: context.neverTouch)
+        let context = ScanContext.live(ignoring: ownBundleIDs)
+        let cleaner = Cleaner(
+            neverTouch: context.neverTouch,
+            exclusions: ExclusionList(urls: exclusions),
+            runningApps: { RunningAppsReader.current() }
+        )
         Task {
             let outcome = await cleaner.clean(items) { done, total in
                 Task { @MainActor [weak self] in self?.cleaningProgress = (done, total) }
@@ -148,6 +179,30 @@ final class AppModel {
         }
     }
 
+    // MARK: Exclusions
+
+    func addExclusions(_ urls: [URL]) {
+        let existing = Set(exclusions.map(\.standardizedFileURL))
+        let new = urls.map(\.standardizedFileURL).filter { !existing.contains($0) }
+        guard !new.isEmpty else { return }
+        exclusions.append(contentsOf: new)
+        exclusions.sort { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        ExclusionStore.save(exclusions)
+
+        // Drop matching items from the current results right away.
+        let list = ExclusionList(urls: new)
+        for category in results.keys {
+            results[category]?.removeAll { list.isExcluded($0.url) }
+        }
+        selection = selection.filter { !list.isExcluded($0) }
+    }
+
+    /// Takes effect on the next scan.
+    func removeExclusions(_ urls: Set<URL>) {
+        exclusions.removeAll { urls.contains($0) }
+        ExclusionStore.save(exclusions)
+    }
+
     // MARK: System
 
     func refreshPermissions() {
@@ -158,12 +213,54 @@ final class AppModel {
         diskSpace = DiskSpace.current()
     }
 
+    func refreshRunningApps() {
+        let current = RunningAppsReader.current()
+        if current != runningApps { runningApps = current }
+    }
+
+    /// Asks the app that owns `item` to quit (like ⌘Q, so it can save its work).
+    func quitApp(owning item: ScanItem) {
+        guard let owner = item.ownerBundleID?.lowercased() else { return }
+        for app in NSWorkspace.shared.runningApplications {
+            guard let id = app.bundleIdentifier?.lowercased(), !ownBundleIDs.map({ $0.lowercased() }).contains(id)
+            else { continue }
+            if id == owner || id.hasPrefix(owner + ".") || owner.hasPrefix(id + ".") {
+                app.terminate()
+            }
+        }
+    }
+
     /// Shows the app's own name for a bundle-ID folder ("com.google.Chrome" → "Google Chrome").
     func displayName(for item: ScanItem) -> String {
         guard let bundleID = item.ownerBundleID, let name = AppNames.name(forBundleID: bundleID) else {
             return item.displayName
         }
         return name
+    }
+}
+
+/// Reads open apps from NSWorkspace. Safe to call from any thread.
+enum RunningAppsReader {
+    static func current() -> RunningApps {
+        var apps: [String: String] = [:]
+        for app in NSWorkspace.shared.runningApplications {
+            guard let id = app.bundleIdentifier else { continue }
+            apps[id] = app.localizedName ?? id
+        }
+        return RunningApps(apps)
+    }
+}
+
+/// Persists the exclusion list as paths in UserDefaults.
+enum ExclusionStore {
+    private static let key = "exclusions"
+
+    static func load() -> [URL] {
+        (UserDefaults.standard.stringArray(forKey: key) ?? []).map { URL(fileURLWithPath: $0) }
+    }
+
+    static func save(_ urls: [URL]) {
+        UserDefaults.standard.set(urls.map(\.path), forKey: key)
     }
 }
 

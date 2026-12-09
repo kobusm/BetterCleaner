@@ -6,6 +6,8 @@ public struct ScanContext: Sendable {
     public var temporaryDirectory: URL
     public var now: Date
     public var neverTouch: NeverTouchList
+    public var exclusions: ExclusionList
+    public var rules: RuleEngine
     /// Bundle IDs whose files are never offered (BetterCleaner itself).
     public var ignoredBundleIDs: Set<String>
     /// Temp items modified more recently than this are left alone.
@@ -16,6 +18,8 @@ public struct ScanContext: Sendable {
         temporaryDirectory: URL,
         now: Date = Date(),
         neverTouch: NeverTouchList? = nil,
+        exclusions: ExclusionList = .empty,
+        rules: RuleEngine = .bundled,
         ignoredBundleIDs: Set<String> = [],
         minimumTemporaryFileAge: TimeInterval = 3 * 24 * 60 * 60
     ) {
@@ -24,16 +28,42 @@ public struct ScanContext: Sendable {
         self.now = now
         self.neverTouch = neverTouch
             ?? NeverTouchList(homeDirectory: homeDirectory, temporaryDirectory: temporaryDirectory)
+        self.exclusions = exclusions
+        self.rules = rules
         self.ignoredBundleIDs = ignoredBundleIDs
         self.minimumTemporaryFileAge = minimumTemporaryFileAge
     }
 
     /// The real machine, for the logged-in user.
-    public static func live(ignoring bundleIDs: Set<String> = []) -> ScanContext {
+    public static func live(ignoring bundleIDs: Set<String> = [], exclusions: ExclusionList = .empty) -> ScanContext {
         ScanContext(
             homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
             temporaryDirectory: FileManager.default.temporaryDirectory,
+            exclusions: exclusions,
             ignoredBundleIDs: bundleIDs
+        )
+    }
+
+    /// Protected or excluded by the user: never measured, never offered.
+    public func shouldSkip(_ url: URL) -> Bool {
+        neverTouch.isProtected(url) || exclusions.isExcluded(url)
+    }
+
+    /// Classifies a candidate with the rule table and builds the item.
+    public func makeItem(
+        _ candidate: ScanCandidate, displayName: String? = nil, measurement: DirectoryMeasurement
+    ) -> ScanItem {
+        let classification = rules.classify(candidate, homeDirectory: homeDirectory)
+        return ScanItem(
+            url: candidate.url,
+            displayName: displayName ?? candidate.name,
+            category: candidate.category,
+            size: measurement.bytes,
+            fileCount: measurement.fileCount,
+            lastModified: measurement.latestModification,
+            tier: classification.tier,
+            reason: classification.reason,
+            ownerBundleID: candidate.ownerBundleID
         )
     }
 }

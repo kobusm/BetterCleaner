@@ -86,8 +86,8 @@ BetterCleaner.app
 - The helper's only XPC method is `moveToTrash(paths:)`. It runs the same never-touch and SIP checks itself and never trusts the app's checks alone.
 
 ## 9. Milestones
-1. Project skeleton, Full Disk Access onboarding, scanner engine, and Caches/Logs/Temp (user level) with Trash deletion and History.
-2. Rule engine with tiers/reasons, review screen with default selections, exclusions, and running-app guard.
+1. ✅ Project skeleton, Full Disk Access onboarding, scanner engine, and Caches/Logs/Temp (user level) with Trash deletion and History.
+2. ✅ Rule engine with tiers/reasons, review screen with default selections, exclusions, and running-app guard.
 3. Installers/DMGs, Large & old, Developer junk.
 4. Duplicates.
 5. App leftovers and uninstaller.

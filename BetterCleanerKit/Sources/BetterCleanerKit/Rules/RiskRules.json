@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "id": "caches.apple-account-services",
+      "categories": ["caches"],
+      "names": ["CloudKit", "FamilyCircle", "GeoServices", "com.apple.bird", "com.apple.akd", "com.apple.nsurlsessiond"],
+      "tier": "review",
+      "reason": "Used by iCloud, account or download services. Rebuilt automatically, but syncing or downloads may pause until it is."
+    },
+    {
+      "id": "caches.apple",
+      "categories": ["caches"],
+      "namePrefixes": ["com.apple."],
+      "tier": "review",
+      "reason": "macOS component cache. Rebuilt automatically, but a service may need a restart."
+    },
+    {
+      "id": "caches.default",
+      "categories": ["caches"],
+      "tier": "safe",
+      "reason": "App cache. Rebuilt automatically when the app needs it."
+    },
+    {
+      "id": "logs.crash-reports",
+      "categories": ["logs"],
+      "names": ["DiagnosticReports", "CrashReporter"],
+      "tier": "safe",
+      "reason": "Crash and hang reports. Only needed if you're sending them to a developer."
+    },
+    {
+      "id": "logs.default",
+      "categories": ["logs"],
+      "tier": "safe",
+      "reason": "Log files. Apps start new ones as needed."
+    },
+    {
+      "id": "temp.apple",
+      "categories": ["temporaryFiles"],
+      "namePrefixes": ["com.apple."],
+      "tier": "review",
+      "reason": "Temporary data from a macOS service, untouched for {days} days."
+    },
+    {
+      "id": "temp.default",
+      "categories": ["temporaryFiles"],
+      "tier": "safe",
+      "reason": "Temporary item, untouched for {days} days."
+    }
+  ]
+}

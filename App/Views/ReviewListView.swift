@@ -1,4 +1,5 @@
 import SwiftUI
+import QuickLook
 import BetterCleanerKit
 
 /// The review screen: items grouped by category, Safe pre-checked, one Clean button.
@@ -6,6 +7,7 @@ struct ReviewListView: View {
     @Environment(AppModel.self) private var model
     let title: String
     let categories: [CleanupCategory]
+    @State private var quickLookURL: URL?
 
     private var isEmpty: Bool { categories.allSatisfy { model.items(in: $0).isEmpty } }
 
@@ -33,7 +35,9 @@ struct ReviewListView: View {
                         let items = model.items(in: category)
                         if !items.isEmpty {
                             Section {
-                                ForEach(items) { ItemRow(item: $0) }
+                                ForEach(items) { item in
+                                    ItemRow(item: item) { quickLookURL = item.url }
+                                }
                             } header: {
                                 CategoryHeader(category: category, items: items)
                             }
@@ -43,6 +47,7 @@ struct ReviewListView: View {
             }
         }
         .navigationTitle(title)
+        .quickLookPreview($quickLookURL)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Menu {
@@ -65,16 +70,19 @@ private struct CategoryHeader: View {
     let items: [ScanItem]
 
     var body: some View {
-        let allSelected = items.allSatisfy { model.isSelected($0) }
+        let selectable = items.filter { model.blockingApp(for: $0) == nil }
+        let allSelected = !selectable.isEmpty && selectable.allSatisfy { model.isSelected($0) }
         HStack {
             Label(category.title, systemImage: category.systemImage)
             Text(Bytes.string(items.reduce(0) { $0 + $1.size })).foregroundStyle(.secondary)
             Spacer()
-            Button(allSelected ? "Deselect All" : "Select All") {
-                model.select(items, !allSelected)
+            if !selectable.isEmpty {
+                Button(allSelected ? "Deselect All" : "Select All") {
+                    model.select(selectable, !allSelected)
+                }
+                .buttonStyle(.link)
+                .font(.caption)
             }
-            .buttonStyle(.link)
-            .font(.caption)
         }
     }
 }
@@ -82,8 +90,10 @@ private struct CategoryHeader: View {
 struct ItemRow: View {
     @Environment(AppModel.self) private var model
     let item: ScanItem
+    let onQuickLook: () -> Void
 
     var body: some View {
+        let blockingApp = model.blockingApp(for: item)
         HStack(spacing: 10) {
             Toggle("Select", isOn: Binding(
                 get: { model.isSelected(item) },
@@ -91,6 +101,7 @@ struct ItemRow: View {
             ))
             .labelsHidden()
             .toggleStyle(.checkbox)
+            .disabled(blockingApp != nil)
 
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable()
@@ -98,7 +109,12 @@ struct ItemRow: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.displayName(for: item)).lineLimit(1)
-                Text(item.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                if let blockingApp {
+                    Text("\(blockingApp) is open. Quit it to clean this.")
+                        .font(.caption).foregroundStyle(.orange).lineLimit(1)
+                } else {
+                    Text(item.reason).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
 
             Spacer(minLength: 12)
@@ -114,8 +130,10 @@ struct ItemRow: View {
                 .frame(width: 60, alignment: .trailing)
         }
         .padding(.vertical, 2)
+        .opacity(blockingApp == nil ? 1 : 0.55)
         .help("\(item.url.path)\n\(item.fileCount) files")
         .contextMenu {
+            Button("Quick Look", action: onQuickLook)
             Button("Reveal in Finder") {
                 NSWorkspace.shared.activateFileViewerSelecting([item.url])
             }
@@ -123,6 +141,11 @@ struct ItemRow: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(item.url.path, forType: .string)
             }
+            Divider()
+            if let blockingApp {
+                Button("Quit \(blockingApp)") { model.quitApp(owning: item) }
+            }
+            Button("Always Ignore") { model.addExclusions([item.url]) }
         }
     }
 }

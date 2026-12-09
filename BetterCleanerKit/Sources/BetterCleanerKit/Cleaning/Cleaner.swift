@@ -39,11 +39,15 @@ public struct CleanOutcome: Sendable {
 public enum CleanError: LocalizedError, Equatable {
     case missing
     case protected
+    case excluded
+    case appRunning(String)
 
     public var errorDescription: String? {
         switch self {
         case .missing: "The item no longer exists."
         case .protected: "The item is in a protected location and was left alone."
+        case .excluded: "The item is on your exclusion list and was left alone."
+        case let .appRunning(name): "\(name) is open. Quit it and clean again."
         }
     }
 }
@@ -52,16 +56,31 @@ public enum CleanError: LocalizedError, Equatable {
 /// Every item is checked again right before it is moved.
 public struct Cleaner: Sendable {
     let neverTouch: NeverTouchList
+    let exclusions: ExclusionList
+    let runningApps: @Sendable () -> RunningApps
     let trasher: any Trasher
 
-    public init(neverTouch: NeverTouchList, trasher: any Trasher) {
+    /// - Parameter runningApps: called for every item, so an app opened mid-clean is still respected.
+    public init(
+        neverTouch: NeverTouchList,
+        exclusions: ExclusionList = .empty,
+        runningApps: @escaping @Sendable () -> RunningApps = { .none },
+        trasher: any Trasher
+    ) {
         self.neverTouch = neverTouch
+        self.exclusions = exclusions
+        self.runningApps = runningApps
         self.trasher = trasher
     }
 
     #if os(macOS)
-    public init(neverTouch: NeverTouchList) {
-        self.init(neverTouch: neverTouch, trasher: FileManagerTrasher())
+    public init(
+        neverTouch: NeverTouchList,
+        exclusions: ExclusionList = .empty,
+        runningApps: @escaping @Sendable () -> RunningApps = { .none }
+    ) {
+        self.init(neverTouch: neverTouch, exclusions: exclusions, runningApps: runningApps,
+                  trasher: FileManagerTrasher())
     }
     #endif
 
@@ -76,7 +95,7 @@ public struct Cleaner: Sendable {
         for (index, item) in items.enumerated() {
             if Task.isCancelled { break }
             do {
-                try validate(item.url)
+                try validate(item)
                 let trashed = try trasher.moveToTrash(item.url)
                 cleaned.append(CleanedFile(item: item, trashedURL: trashed))
             } catch {
@@ -87,11 +106,14 @@ public struct Cleaner: Sendable {
         return CleanOutcome(date: Date(), cleaned: cleaned, failures: failures)
     }
 
-    func validate(_ url: URL) throws {
+    func validate(_ item: ScanItem) throws {
+        let url = item.url
         // attributesOfItem doesn't follow symlinks, so a dangling link still counts as present.
         guard (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil else {
             throw CleanError.missing
         }
         guard !neverTouch.isProtected(url) else { throw CleanError.protected }
+        guard !exclusions.isExcluded(url) else { throw CleanError.excluded }
+        if let app = runningApps().blockingApp(for: item) { throw CleanError.appRunning(app) }
     }
 }

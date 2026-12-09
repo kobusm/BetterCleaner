@@ -8,12 +8,11 @@ public struct TemporaryFilesProvider: ScanProvider {
     public init() {}
 
     public func scan(context: ScanContext) async throws -> [ScanItem] {
-        let root = context.temporaryDirectory
         var items: [ScanItem] = []
 
-        for child in FileSystem.children(of: root) {
+        for child in FileSystem.children(of: context.temporaryDirectory) {
             try Task.checkCancellation()
-            if context.neverTouch.isProtected(child) { continue }
+            if context.shouldSkip(child) { continue }
             guard let measurement = try FileSystem.measure(child),
                   !measurement.containsGitRepository,
                   let modified = measurement.latestModification
@@ -23,19 +22,12 @@ public struct TemporaryFilesProvider: ScanProvider {
             guard age >= context.minimumTemporaryFileAge, measurement.bytes > 0 else { continue }
 
             let name = child.lastPathComponent
-            let days = Int(age / 86_400)
-            let isApple = name.hasPrefix("com.apple.")
-            items.append(ScanItem(
-                url: child,
-                displayName: name,
-                category: category,
-                size: measurement.bytes,
-                fileCount: measurement.fileCount,
-                lastModified: modified,
-                tier: isApple ? .review : .safe,
-                reason: "Temporary item, untouched for \(days) days.",
-                ownerBundleID: FileSystem.looksLikeBundleID(name) ? name : nil
-            ))
+            let candidate = ScanCandidate(
+                url: child, category: category,
+                ownerBundleID: FileSystem.looksLikeBundleID(name) ? name : nil,
+                ageDays: Int(age / 86_400)
+            )
+            items.append(context.makeItem(candidate, measurement: measurement))
         }
         return items
     }

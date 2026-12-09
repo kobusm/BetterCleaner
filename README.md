@@ -2,10 +2,13 @@
 
 A personal disk cleaner for macOS 14+. It scans for junk, sorts every item into **Safe / Review / Risky**, and moves only what you approve to the Trash. See [SPEC.md](SPEC.md) for the full plan.
 
-## Status: milestone 1
+## Status: milestones 1–2 done
 - Scans `~/Library/Caches`, `~/Library/Logs` (including crash reports), and old items in your temp folder.
-- Review screen: Safe items start checked, one **Clean** button, a confirmation sheet with totals by tier.
-- Everything goes to the Trash. A hard-coded never-touch list (Keychains, Mail, Messages, iCloud Drive, Photos/Music libraries, `.ssh`, git repos, system folders…) is checked during the scan *and* again just before each move.
+- **Risk rules:** every item's tier and reason come from a rule table, `BetterCleanerKit/Sources/BetterCleanerKit/Rules/RiskRules.json`. The first matching rule wins. If no rule matches, the item is marked Review rather than Safe.
+- **Review screen:** Safe items start checked, one **Clean** button, a confirmation sheet with totals by tier. Right-click an item for Quick Look, Reveal in Finder, Always Ignore, or Quit (for an app that's open).
+- **Open apps:** items that belong to an app that's open are greyed out and can't be selected, until you quit the app.
+- **Exclusions:** Settings (⌘,) › Exclusions. An excluded folder hides itself, everything inside it, and any folder that contains it.
+- Everything goes to the Trash. A hard-coded never-touch list (Keychains, Mail, Messages, iCloud Drive, Photos/Music libraries, `.ssh`, git repos, system folders…) is checked during the scan *and* again just before each move, along with exclusions and open apps. Settings › Protected shows the list.
 - History of every cleanup, including where each item went in the Trash.
 - Full Disk Access onboarding.
 
@@ -45,10 +48,11 @@ App/                    SwiftUI app: AppModel, History (SwiftData), Views/
 BetterCleanerKit/       Swift package, no UI
   Model/                ScanItem, CleanupCategory, RiskTier
   Scanning/             DiskScanner, ScanProvider, DirectorySizer, Providers/
-  Safety/               NeverTouchList
+  Rules/                RiskRules.json + RuleEngine
+  Safety/               NeverTouchList, ExclusionList, RunningApps
   Cleaning/             Cleaner (+ Trasher protocol)
   System/               FullDiskAccess, DiskSpace
 project.yml             XcodeGen project definition
 ```
 
-To add a category, write a new `ScanProvider` and add it to `DiskScanner.standard`.
+To add a category, write a new `ScanProvider`, add it to `DiskScanner.standard`, and add rules for it (including a catch-all) to `RiskRules.json`. A test fails if a category has no catch-all rule.

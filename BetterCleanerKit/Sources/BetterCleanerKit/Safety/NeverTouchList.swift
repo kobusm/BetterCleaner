@@ -58,17 +58,17 @@ public struct NeverTouchList: Sendable {
         func home(_ relative: String) -> String {
             relative.isEmpty ? homeDirectory.path : homeDirectory.appending(path: relative).path
         }
-        homePath = Self.normalize(homeDirectory.path)
+        homePath = PathNormalizer.normalize(homeDirectory.path)
         protectedTrees = (Self.homeRelativeTrees.map(home)
             + Self.absoluteTrees
-            + additionalProtectedPaths.map(\.path)).map(Self.normalize)
+            + additionalProtectedPaths.map(\.path)).map(PathNormalizer.normalize)
         var structural = Self.homeRelativeStructural.map(home) + Self.absoluteStructural
         if let temporaryDirectory { structural.append(temporaryDirectory.path) }
-        structuralPaths = Set(structural.map(Self.normalize))
+        structuralPaths = Set(structural.map(PathNormalizer.normalize))
     }
 
     public func isProtected(_ url: URL) -> Bool {
-        let path = Self.normalize(url.path)
+        let path = PathNormalizer.normalize(url.path)
         if structuralPaths.contains(path) { return true }
 
         let components = path.split(separator: "/").map(String.init)
@@ -76,9 +76,7 @@ public struct NeverTouchList: Sendable {
             if Self.protectedComponents.contains(component) { return true }
             if Self.protectedExtensions.contains((component as NSString).pathExtension) { return true }
         }
-        for tree in protectedTrees {
-            if path == tree || path.hasPrefix(tree + "/") || tree.hasPrefix(path + "/") { return true }
-        }
+        if protectedTrees.contains(where: { PathNormalizer.overlaps($0, path) }) { return true }
         return isInGitRepository(url)
     }
 
@@ -87,7 +85,7 @@ public struct NeverTouchList: Sendable {
     func isInGitRepository(_ url: URL) -> Bool {
         var current = url.standardizedFileURL
         while true {
-            let path = Self.normalize(current.path)
+            let path = PathNormalizer.normalize(current.path)
             if path == "/" || path == homePath { return false }
             if FileManager.default.fileExists(atPath: current.appending(path: ".git").path) { return true }
             let parent = current.deletingLastPathComponent()
@@ -96,14 +94,14 @@ public struct NeverTouchList: Sendable {
         }
     }
 
-    /// Absolute, symlink-free, no trailing slash, lowercased.
-    static func normalize(_ path: String) -> String {
-        var result = (path as NSString).standardizingPath
-        if let resolved = realpath(result, nil) {
-            result = String(cString: resolved)
-            free(resolved)
-        }
-        while result.count > 1, result.hasSuffix("/") { result.removeLast() }
-        return result.lowercased()
-    }
+    /// Human-readable list for the Settings window.
+    public static let protectedLocationDescriptions: [String] =
+        homeRelativeTrees.map { "~/" + $0 }
+        + absoluteTrees
+        + [
+            "Photos, Music and TV libraries, wherever they are",
+            "Keychains and Time Machine backups",
+            "Git repositories and any folder that contains one",
+            "The Trash",
+        ]
 }

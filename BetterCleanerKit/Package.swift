@@ -8,7 +8,10 @@ let package = Package(
         .library(name: "BetterCleanerKit", targets: ["BetterCleanerKit"]),
     ],
     targets: [
-        .target(name: "BetterCleanerKit"),
+        .target(
+            name: "BetterCleanerKit",
+            resources: [.process("Rules/RiskRules.json")]
+        ),
         .testTarget(name: "BetterCleanerKitTests", dependencies: ["BetterCleanerKit"]),
     ]
 )

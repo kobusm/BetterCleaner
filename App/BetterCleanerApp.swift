@@ -19,5 +19,10 @@ struct BetterCleanerApp: App {
                     .disabled(model.isScanning || model.isCleaning)
             }
         }
+
+        Settings {
+            SettingsView()
+                .environment(model)
+        }
     }
 }

@@ -2,7 +2,7 @@
 
 A personal disk cleaner for macOS 14+. It scans for junk, sorts every item into **Safe / Review / Risky**, and moves only what you approve to the Trash. See [SPEC.md](SPEC.md) for the full plan.
 
-## Status: milestones 1–6 done
+## Status: all v1 milestones (1–7) done
 - Scans `~/Library/Caches`, `~/Library/Logs` (including crash reports), and old items in your temp folder.
 - **Installers & DMGs:** `.dmg`, `.pkg`, `.mpkg`, `.xip` and installer-named zips anywhere in your home folder, plus "Install macOS …" apps in /Applications. Review in Downloads/Desktop, Risky elsewhere.
 - **Large & old files:** in your home folder (not `~/Library`), files of 500 MB or more, or of 50 MB or more that haven't been opened for a year. "Opened" uses Spotlight's last-used date, and a file you just downloaded or moved doesn't count as old. Risky in Documents, Review elsewhere. Limits are in Settings › Scanning.
@@ -17,6 +17,7 @@ A personal disk cleaner for macOS 14+. It scans for junk, sorts every item into 
 - Everything goes to the Trash. A hard-coded never-touch list (Keychains, Mail, Messages, iCloud Drive, Photos/Music libraries, `.ssh`, git repos, system folders…) is checked during the scan *and* again just before each move, along with exclusions and open apps. Settings › Protected shows the list.
 - History of every cleanup, including where each item went in the Trash.
 - Full Disk Access onboarding.
+- **Menu bar:** free space next to a drive icon. Click it for disk usage, what the last scan found (kept across launches), **Quick Scan** (caches, logs, temp files and developer junk, in seconds) and **Open BetterCleaner**. Quick Scan is also ⇧⌘R and a button on the Overview. Settings › General hides the free space or the whole item.
 - **System files** (with the helper): `/Library/Caches` (Review), `/Library/Logs` and system crash reports (Safe), rotated logs in `/private/var/log` such as `system.log.0.gz` (Safe), and items in `/private/var/tmp` untouched for 3 days (Review). Items macOS protects with System Integrity Protection are never listed.
 - **Privileged helper** (Settings › Helper): a small root launchd daemon, needed for anything your user account can't move: the system files above, system-wide launch daemons left by removed apps, and apps in /Applications that are owned by the system (App Store apps). Without it, those items are listed but greyed out. It only moves items from those folders into *your* Trash, and it re-checks every path itself. Everything else is still moved by the app as you.
 
@@ -41,6 +42,22 @@ Set your team once in `project.yml` (`DEVELOPMENT_TEAM`, near the top) and run `
 **The helper needs a real team signature.** It only talks to an app signed by the same team, and it refuses everything if it was signed ad hoc ("Sign to Run Locally"). After installing it from Settings › Helper, allow it in System Settings › General › Login Items. If it misbehaves during development, remove it there (or with **Remove Helper**) and install it again. Its log lines are in Console.app under the process `BetterCleanerHelper`.
 
 **Full Disk Access:** macOS ties the permission to the app's signature, so keep signing with the same team between builds. If the app keeps saying access is off after you've turned it on, remove BetterCleaner from the list in System Settings, add it again, and relaunch.
+
+## Release (notarized DMG)
+
+Needs a paid Apple Developer account: a **Developer ID Application** certificate in your keychain (Xcode › Settings › Accounts › Manage Certificates › + › Developer ID Application), and notary credentials saved once with an [app-specific password](https://support.apple.com/102654):
+
+```bash
+xcrun notarytool store-credentials BetterCleaner --apple-id <your Apple ID> --team-id <TEAMID>
+```
+
+Then:
+
+```bash
+TEAM_ID=<TEAMID> scripts/build-dmg.sh
+```
+
+The script generates the project, archives a Release build signed with Developer ID (hardened runtime, secure timestamp), checks that the app and the helper are signed correctly, notarizes and staples the app, then builds `build/BetterCleaner-<version>.dmg` (app plus an Applications shortcut), signs, notarizes and staples that too, and runs a Gatekeeper check. The version comes from `MARKETING_VERSION` in `project.yml`. Use `SKIP_NOTARIZE=1` to try it without waiting for Apple.
 
 ## Tests
 
@@ -70,6 +87,7 @@ BetterCleanerKit/       Swift package, no UI. Two libraries:
   Cleaning/             Cleaner (+ Trasher protocol)
   System/               FullDiskAccess, DiskSpace, Spotlight last-used dates, simulators
 project.yml             XcodeGen project definition
+scripts/build-dmg.sh    Signed, notarized DMG build
 ```
 
 To add a category, write a new `ScanProvider` (one provider can fill several categories), add it to `DiskScanner.standard`, and add rules for it (including a catch-all) to `RiskRules.json`. A test fails if a category has no catch-all rule.

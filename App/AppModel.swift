@@ -22,6 +22,10 @@ final class AppModel {
     private(set) var isCleaning = false
     private(set) var cleaningProgress: (done: Int, total: Int)?
     private(set) var lastScanDate: Date?
+    /// The scan that produced the current results was a Quick Scan.
+    private(set) var lastScanWasQuick = false
+    /// Totals from the last scan, kept across launches for the menu bar.
+    private(set) var lastSummary: ScanSummary? = SummaryStore.load()
     private(set) var lastOutcome: CleanOutcome?
 
     private(set) var fullDiskAccess: FullDiskAccess.Status = FullDiskAccess.check()
@@ -36,7 +40,9 @@ final class AppModel {
 
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private var diskSpaceTask: Task<Void, Never>?
     let scanner = DiskScanner.standard
+    let quickScanner = DiskScanner.quick
     let ownBundleIDs = Set([Bundle.main.bundleIdentifier].compactMap { $0 })
 
     init() {
@@ -45,6 +51,18 @@ final class AppModel {
             workspaceObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.refreshRunningApps() }
             })
+        }
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+            workspaceObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.refreshDiskSpace() }
+            })
+        }
+        // Free space shown in the menu bar: refresh once a minute.
+        diskSpaceTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                self?.refreshDiskSpace()
+            }
         }
     }
 
@@ -107,13 +125,18 @@ final class AppModel {
 
     // MARK: Scanning
 
-    func startScan() {
+    /// - Parameter quick: only caches, logs, temp files and developer junk (see `DiskScanner.quick`).
+    func startScan(quick: Bool = false) {
         guard !isScanning, !isCleaning else { return }
         isScanning = true
+        lastScanWasQuick = quick
         results = [:]
         selection = []
         lastOutcome = nil
-        status = Dictionary(uniqueKeysWithValues: categories.map { ($0, .scanning) })
+        let scanned = Set((quick ? quickScanner : scanner).categories)
+        status = Dictionary(uniqueKeysWithValues: categories.map {
+            ($0, scanned.contains($0) ? CategoryStatus.scanning : .idle)
+        })
         refreshRunningApps()
 
         let context = ScanContext.live(
@@ -121,7 +144,7 @@ final class AppModel {
             exclusions: ExclusionList(urls: exclusions),
             thresholds: ScanSettings.thresholds()
         )
-        let stream = scanner.scan(context: context)
+        let stream = (quick ? quickScanner : scanner).scan(context: context)
         scanTask = Task { [weak self] in
             for await event in stream {
                 self?.apply(event)
@@ -155,8 +178,15 @@ final class AppModel {
         guard isScanning else { return } // cancelled
         isScanning = false
         scanTask = nil
-        lastScanDate = Date()
+        let now = Date()
+        lastScanDate = now
+        saveSummary(ScanSummary(date: now, isQuick: lastScanWasQuick, items: allItems))
         refreshDiskSpace()
+    }
+
+    private func saveSummary(_ summary: ScanSummary?) {
+        lastSummary = summary
+        SummaryStore.save(summary)
     }
 
     /// Biggest first. Duplicates stay together: groups by space saved, kept copy first.
@@ -230,6 +260,7 @@ final class AppModel {
             }
             selection.subtract(removed)
             pruneLoneKeptDuplicates()
+            if let summary = lastSummary { saveSummary(summary.removing(outcome.cleaned.map(\.item))) }
             lastOutcome = outcome
             isCleaning = false
             cleaningProgress = nil
@@ -336,6 +367,23 @@ enum ScanSettings {
             nodeModulesAge: Double(value(nodeModulesDaysKey, defaultNodeModulesDays)) * 86_400,
             duplicateMinimumBytes: Int64(value(duplicateMinimumMBKey, defaultDuplicateMinimumMB)) * 1_000_000
         )
+    }
+}
+
+/// Keeps the last scan's totals in UserDefaults so the menu bar can show them after a relaunch.
+enum SummaryStore {
+    private static let key = "lastScanSummary"
+
+    static func load() -> ScanSummary? {
+        UserDefaults.standard.data(forKey: key).flatMap { try? JSONDecoder().decode(ScanSummary.self, from: $0) }
+    }
+
+    static func save(_ summary: ScanSummary?) {
+        if let summary, let data = try? JSONEncoder().encode(summary) {
+            UserDefaults.standard.set(data, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
     }
 }
 

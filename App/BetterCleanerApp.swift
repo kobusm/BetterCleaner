@@ -3,11 +3,15 @@ import SwiftData
 
 @main
 struct BetterCleanerApp: App {
+    static let mainWindowID = "main"
+
     @State private var model = AppModel()
     @State private var uninstaller = UninstallerModel()
+    @AppStorage(MenuBarSettings.showMenuBarExtraKey) private var showMenuBarExtra = true
 
     var body: some Scene {
-        WindowGroup("BetterCleaner") {
+        // A single window, so "Open BetterCleaner" in the menu bar brings it back instead of adding another.
+        Window("BetterCleaner", id: Self.mainWindowID) {
             ContentView()
                 .environment(model)
                 .environment(uninstaller)
@@ -19,8 +23,20 @@ struct BetterCleanerApp: App {
                 Button("Scan") { model.startScan() }
                     .keyboardShortcut("r", modifiers: .command)
                     .disabled(model.isScanning || model.isCleaning)
+                Button("Quick Scan") { model.startScan(quick: true) }
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                    .disabled(model.isScanning || model.isCleaning)
             }
         }
+
+        MenuBarExtra(isInserted: $showMenuBarExtra) {
+            MenuBarView()
+                .environment(model)
+        } label: {
+            MenuBarLabel()
+                .environment(model)
+        }
+        .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView()

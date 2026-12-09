@@ -33,6 +33,17 @@ public struct DiskScanner: Sendable {
         SystemFilesProvider(),
     ])
 
+    /// Quick Scan (menu bar): caches, logs, temp files and developer junk only. Skips the walk of
+    /// the whole home folder (installers, large & old files, duplicates) and app leftovers,
+    /// so it takes seconds rather than minutes.
+    public static let quick = DiskScanner(providers: [
+        UserCachesProvider(),
+        UserLogsProvider(),
+        TemporaryFilesProvider(),
+        DeveloperJunkProvider(),
+        SystemFilesProvider(),
+    ])
+
     public func scan(context: ScanContext) -> AsyncStream<ScanEvent> {
         let providers = self.providers
         let categories = self.categories

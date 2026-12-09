@@ -7,6 +7,8 @@ import BetterCleanerKit
 struct SettingsView: View {
     var body: some View {
         TabView {
+            GeneralSettings()
+                .tabItem { Label("General", systemImage: "gearshape") }
             ScanningSettings()
                 .tabItem { Label("Scanning", systemImage: "magnifyingglass") }
             ExclusionsSettings()
@@ -192,5 +194,29 @@ private struct HelperSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             helper.refresh()
         }
+    }
+}
+
+/// Menu bar options.
+private struct GeneralSettings: View {
+    @AppStorage(MenuBarSettings.showMenuBarExtraKey) private var showMenuBarExtra = true
+    @AppStorage(MenuBarSettings.showFreeSpaceKey) private var showFreeSpace = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Show BetterCleaner in the menu bar", isOn: $showMenuBarExtra)
+                Toggle("Show free space next to the icon", isOn: $showFreeSpace)
+                    .disabled(!showMenuBarExtra)
+            } footer: {
+                Text("""
+                The menu bar shows free disk space and what the last scan found, and runs a Quick Scan \
+                (caches, logs, temporary files and developer junk) in a few seconds. \
+                With the menu bar item hidden, BetterCleaner quits when you close its window.
+                """)
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
     }
 }

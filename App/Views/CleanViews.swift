@@ -119,4 +119,12 @@ enum Bytes {
     static func string(_ bytes: Int64) -> String {
         ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
     }
+
+    /// Short form for the menu bar: "128 GB", "4.2 GB", "1.3 TB" (decimal units, like Finder).
+    static func compact(_ bytes: Int64) -> String {
+        let gb = Double(bytes) / 1_000_000_000
+        if gb >= 1_000 { return (gb / 1_000).formatted(.number.precision(.fractionLength(1))) + " TB" }
+        if gb >= 10 { return gb.formatted(.number.precision(.fractionLength(0))) + " GB" }
+        return gb.formatted(.number.precision(.fractionLength(1))) + " GB"
+    }
 }

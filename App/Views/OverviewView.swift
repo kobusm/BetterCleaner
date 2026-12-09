@@ -74,8 +74,13 @@ struct OverviewView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(model.isCleaning)
 
+                Button("Quick Scan") { model.startScan(quick: true) }
+                    .controlSize(.large)
+                    .disabled(model.isCleaning)
+                    .help("Caches, logs, temporary files and developer junk only. Takes a few seconds.")
+
                 if let date = model.lastScanDate {
-                    Text("Last scan \(date, format: .relative(presentation: .named))")
+                    Text("Last \(model.lastScanWasQuick ? "quick scan" : "scan") \(date, format: .relative(presentation: .named))")
                         .foregroundStyle(.secondary)
                 }
             }

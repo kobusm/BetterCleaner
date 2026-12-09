@@ -69,6 +69,8 @@ Every item shows its tier badge and a one-line reason from the rule that matched
 
 **Menu bar extra** (`MenuBarExtra`)
 - Free and total disk space, reclaimable space from the last scan with its date, a **Quick Scan** button, and **Open BetterCleaner**.
+- **Quick Scan** = caches, logs, temporary files (user and system) and developer junk. It skips the home-folder walk (installers, large & old, duplicates) and app leftovers, so it takes seconds. The other categories show "Not scanned". Results fill the main window like a full scan, and nothing is cleaned from the menu bar.
+- The icon shows free space (optional), and the whole item can be hidden in Settings › General. The last scan's totals are kept across launches.
 
 ## 8. Architecture sketch
 ```
@@ -94,7 +96,7 @@ BetterCleaner.app
 4. ✅ Duplicates.
 5. ✅ App leftovers and uninstaller.
 6. ✅ Privileged helper and system paths.
-7. Menu bar extra, notarized DMG build.
+7. ✅ Menu bar extra, notarized DMG build (`scripts/build-dmg.sh`).
 
 ## 10. Open questions (later)
 - Should Docker cleanup go further than reporting sizes (e.g. run `docker system prune`)?

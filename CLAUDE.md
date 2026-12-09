@@ -37,6 +37,7 @@ cd BetterCleanerKit && swift test
 - **NeverTouchList** is hard-coded and the user can't override it. It is checked during the scan *and* again in `Cleaner` right before each move, together with exclusions, running apps, report-only items and the kept copy of duplicates.
 - **Unknown means Review, never Safe**: if no rule matches, `RuleEngine` falls back to Review. Every category has a catch-all rule, and a test enforces it.
 - **The helper trusts nothing from the app.** It only acts inside `PrivilegedTrashPolicy.standardRoots`. It refuses `..`, relative paths, symlinked parents leading elsewhere, SIP-restricted items or contents, and never-touch paths. It moves with `renameatx_np(RENAME_EXCL)` between `O_NOFOLLOW` descriptors. It accepts only `com.bettercleaner.app` signed by its own team, and nothing at all when unsigned. Its only operation is "move to Trash"; don't add others.
+- **Never wait on the helper without a time limit.** `HelperClient` waits at most 20 s (`HelperReply`), and `AppTrasher` stops asking for the rest of a cleanup once it hasn't answered. A helper that isn't allowed in Login Items is never started by launchd, yet its XPC name still accepts messages, so a synchronous proxy waits forever (this froze cleaning in 1.0.1).
 - The review screen starts with **only Safe items checked**. Nothing is cleaned from the menu bar.
 
 ## Decisions that differ from or refine the spec

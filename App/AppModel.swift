@@ -241,6 +241,7 @@ final class AppModel {
         isCleaning = true
         cleaningProgress = (0, items.count)
 
+        helper.refresh() // it may have been removed or disallowed in System Settings since launch
         let context = ScanContext.live(ignoring: ownBundleIDs)
         let cleaner = Cleaner(
             neverTouch: context.neverTouch,

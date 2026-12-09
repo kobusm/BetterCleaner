@@ -5,7 +5,8 @@ A personal macOS 14+ disk cleaner (SwiftUI, not sandboxed, direct download). `SP
 ## Current state
 
 - All seven v1 milestones in `SPEC.md` are done. The package tests pass (`swift test`, 89 tests) and the app builds and launches, signed with team `Y273835UA7`.
-- Still to test by hand on a real Mac: Full Disk Access onboarding, the privileged helper (SMAppService, XPC, code-signing requirements), the menu bar extra, and `scripts/build-dmg.sh` (needs a Developer ID Application certificate, which isn't in the keychain yet).
+- `scripts/build-dmg.sh` works: 0.1.0 was built, notarized (app and DMG accepted) and passes Gatekeeper. The Developer ID Application certificate (team `Y273835UA7`, valid to Jan 2028) and the `BetterCleaner` notarytool profile are in the login keychain. The script wipes `build/` on every run, so don't send its output to a log file inside `build/`.
+- Still to test by hand on a real Mac: Full Disk Access onboarding, the privileged helper (SMAppService, XPC, code-signing requirements) and the menu bar extra. A Developer ID build counts as a different app from a development build, so switching between them means granting Full Disk Access and installing the helper again.
 - App icon: `App/Assets.xcassets/AppIcon.appiconset`, drawn by `swift scripts/make-icon.swift`. Edit the script and re-run it rather than editing the PNGs.
 
 ## Build and test

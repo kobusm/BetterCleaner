@@ -20,7 +20,7 @@ settings:
     # Set your Apple team here (or in Xcode › Signing & Capabilities). Required: the signature
     # must stay stable for Full Disk Access, and the privileged helper only talks to an app
     # signed by the same team (it refuses everything when ad-hoc signed).
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: Y273835UA7
 
 targets:
   BetterCleaner:

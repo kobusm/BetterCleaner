@@ -133,4 +133,83 @@ final class DiskScannerTests: XCTestCase {
         XCTAssertEqual(finished[.caches], [item])
         XCTAssertEqual(failed[.logs], "boom")
     }
+
+    /// Covers several categories at once, like `SystemFilesProvider`.
+    struct MultiProvider: ScanProvider {
+        let categories: [CleanupCategory]
+        let items: [ScanItem]
+        func scan(context: ScanContext) async throws -> [ScanItem] { items }
+    }
+
+    struct CancelledProvider: ScanProvider {
+        let categories: [CleanupCategory] = [.developerJunk]
+        func scan(context: ScanContext) async throws -> [ScanItem] { throw CancellationError() }
+    }
+
+    private func item(_ name: String, _ category: CleanupCategory, in fixture: Fixture) -> ScanItem {
+        ScanItem(url: fixture.root.appending(path: name), displayName: name, category: category,
+                 size: 1, fileCount: 1, lastModified: nil, tier: .safe, reason: "")
+    }
+
+    private func run(_ scanner: DiskScanner, _ fixture: Fixture)
+        async -> (finished: [CleanupCategory: [ScanItem]], failed: [CleanupCategory: String], reports: Int) {
+        var finished: [CleanupCategory: [ScanItem]] = [:]
+        var failed: [CleanupCategory: String] = [:]
+        var reports = 0
+        for await event in scanner.scan(context: fixture.context()) {
+            switch event {
+            case .started: break
+            case let .finished(category, items): finished[category] = items; reports += 1
+            case let .failed(category, message): failed[category] = message; reports += 1
+            }
+        }
+        return (finished, failed, reports)
+    }
+
+    /// Regression: Quick Scan in release builds finished only Caches, with the wrong items, and left
+    /// Logs, Temporary Files and Developer Junk spinning. Results were matched to providers by an
+    /// index that came back as 0 from every child task. Also run with `swift test -c release`,
+    /// where that miscompile showed up.
+    func testEveryCategoryFinishesOnceWithItsOwnItems() async throws {
+        let fixture = try Fixture()
+        let cache = item("cache", .caches, in: fixture)
+        let log = item("log", .logs, in: fixture)
+        let temp = item("temp", .temporaryFiles, in: fixture)
+        let junk = item("junk", .developerJunk, in: fixture)
+        let systemCache = item("system-cache", .caches, in: fixture)
+        let systemLog = item("system-log", .logs, in: fixture)
+        // Same shape as DiskScanner.quick: four single-category providers plus one covering three.
+        let scanner = DiskScanner(providers: [
+            MultiProvider(categories: [.caches], items: [cache]),
+            MultiProvider(categories: [.logs], items: [log]),
+            MultiProvider(categories: [.temporaryFiles], items: [temp]),
+            MultiProvider(categories: [.developerJunk], items: [junk]),
+            MultiProvider(categories: [.caches, .logs, .temporaryFiles], items: [systemCache, systemLog]),
+        ])
+
+        for _ in 0..<20 { // the child tasks finish in a different order each run
+            let result = await run(scanner, fixture)
+            XCTAssertEqual(result.reports, 4, "each category reported exactly once")
+            XCTAssertEqual(result.failed, [:])
+            XCTAssertEqual(Set(result.finished[.caches] ?? []), [cache, systemCache])
+            XCTAssertEqual(Set(result.finished[.logs] ?? []), [log, systemLog])
+            XCTAssertEqual(result.finished[.temporaryFiles], [temp])
+            XCTAssertEqual(result.finished[.developerJunk], [junk])
+        }
+    }
+
+    /// A provider that throws CancellationError while the scan itself isn't cancelled must not
+    /// leave its category without an answer.
+    func testCategoryNeverLeftWithoutAnAnswer() async throws {
+        let fixture = try Fixture()
+        let cache = item("cache", .caches, in: fixture)
+        let scanner = DiskScanner(providers: [
+            MultiProvider(categories: [.caches], items: [cache]),
+            CancelledProvider(),
+        ])
+        let result = await run(scanner, fixture)
+        XCTAssertEqual(result.finished[.caches], [cache])
+        XCTAssertNotNil(result.failed[.developerJunk])
+        XCTAssertEqual(result.reports, 2)
+    }
 }

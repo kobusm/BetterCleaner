@@ -18,6 +18,7 @@ xcodegen generate              # BetterCleaner.xcodeproj is generated, never com
 cd BetterCleanerKit && swift test
 ```
 
+- Also run `swift test -c release` before a release: with Swift 6.4.2, `withTaskGroup` returned wrong or no results in release builds only, so `DiskScanner` uses plain tasks feeding a stream instead. Don't switch it back to a task group.
 - Tests use a `Fixture` (fake home, tmp, /Applications, /Library, /private/var under a temp dir) and `FakeTrasher`. They must stay hermetic: never touch the real home folder, Trash, Spotlight or `xcrun`.
 - Signing needs a real team (`DEVELOPMENT_TEAM` in `project.yml`): Full Disk Access is tied to the signature, and the helper refuses ad-hoc-signed builds.
 - Release: `TEAM_ID=<TEAMID> scripts/build-dmg.sh` (Developer ID certificate plus a `BetterCleaner` notarytool keychain profile; see README › Release).

@@ -192,6 +192,77 @@
       "reason": "Same content as {original}."
     },
     {
+      "id": "leftovers.system",
+      "categories": [
+        "appLeftovers"
+      ],
+      "tags": [
+        "system"
+      ],
+      "tier": "risky",
+      "reason": "{location} for {app}, which isn't installed. It's system-wide, so removing it needs administrator rights."
+    },
+    {
+      "id": "leftovers.name-only",
+      "categories": [
+        "appLeftovers"
+      ],
+      "tags": [
+        "name-only"
+      ],
+      "tier": "risky",
+      "reason": "Named like an app that isn't installed. Matching by name is uncertain, so check it first."
+    },
+    {
+      "id": "leftovers.default",
+      "categories": [
+        "appLeftovers"
+      ],
+      "tier": "review",
+      "reason": "{location} for {app}, which isn't installed and hasn't used it for a while."
+    },
+    {
+      "id": "uninstall.app",
+      "categories": [
+        "uninstaller"
+      ],
+      "tags": [
+        "app-bundle"
+      ],
+      "tier": "review",
+      "reason": "The app itself."
+    },
+    {
+      "id": "uninstall.system",
+      "categories": [
+        "uninstaller"
+      ],
+      "tags": [
+        "system"
+      ],
+      "tier": "risky",
+      "reason": "System-wide {location} of {app}. Removing it needs administrator rights."
+    },
+    {
+      "id": "uninstall.name-only",
+      "categories": [
+        "uninstaller"
+      ],
+      "tags": [
+        "name-only"
+      ],
+      "tier": "risky",
+      "reason": "{location} named like {app}, but not tied to it by bundle ID. Check before removing."
+    },
+    {
+      "id": "uninstall.default",
+      "categories": [
+        "uninstaller"
+      ],
+      "tier": "review",
+      "reason": "{location} of {app}."
+    },
+    {
       "id": "dev.derived-data",
       "categories": [
         "developerJunk"

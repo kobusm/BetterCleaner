@@ -9,7 +9,10 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
     case installers
     case largeOldFiles
     case duplicates
+    case appLeftovers
     case developerJunk
+    /// Not a scan category: files removed with the Uninstaller.
+    case uninstaller
 
     public var id: String { rawValue }
 
@@ -21,6 +24,8 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
         case .installers: "Installers & DMGs"
         case .largeOldFiles: "Large & Old Files"
         case .duplicates: "Duplicates"
+        case .appLeftovers: "App Leftovers"
+        case .uninstaller: "Uninstaller"
         case .developerJunk: "Developer Junk"
         }
     }
@@ -34,6 +39,8 @@ public enum CleanupCategory: String, CaseIterable, Codable, Sendable, Identifiab
         case .installers: "shippingbox"
         case .largeOldFiles: "doc.badge.clock"
         case .duplicates: "doc.on.doc"
+        case .appLeftovers: "app.dashed"
+        case .uninstaller: "trash.square"
         case .developerJunk: "hammer"
         }
     }

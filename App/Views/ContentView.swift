@@ -5,6 +5,7 @@ enum SidebarItem: Hashable {
     case overview
     case review
     case category(CleanupCategory)
+    case uninstaller
     case history
 }
 
@@ -33,7 +34,9 @@ struct ContentView: View {
                         .tag(SidebarItem.category(category))
                     }
                 }
-                Section {
+                Section("Tools") {
+                    Label("Uninstaller", systemImage: CleanupCategory.uninstaller.systemImage)
+                        .tag(SidebarItem.uninstaller)
                     Label("History", systemImage: "clock.arrow.circlepath").tag(SidebarItem.history)
                 }
             }
@@ -49,6 +52,8 @@ struct ContentView: View {
                 ReviewListView(title: "Review All", categories: model.categories)
             case let .category(category):
                 ReviewListView(title: category.title, categories: [category])
+            case .uninstaller:
+                UninstallerView()
             case .history:
                 HistoryView()
             }

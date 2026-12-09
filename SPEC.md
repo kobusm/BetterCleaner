@@ -90,7 +90,7 @@ BetterCleaner.app
 2. ✅ Rule engine with tiers/reasons, review screen with default selections, exclusions, and running-app guard.
 3. ✅ Installers/DMGs, Large & old, Developer junk.
 4. ✅ Duplicates.
-5. App leftovers and uninstaller.
+5. ✅ App leftovers and uninstaller.
 6. Privileged helper and system paths.
 7. Menu bar extra, notarized DMG build.
 

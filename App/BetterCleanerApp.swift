@@ -4,11 +4,13 @@ import SwiftData
 @main
 struct BetterCleanerApp: App {
     @State private var model = AppModel()
+    @State private var uninstaller = UninstallerModel()
 
     var body: some Scene {
         WindowGroup("BetterCleaner") {
             ContentView()
                 .environment(model)
+                .environment(uninstaller)
                 .frame(minWidth: 860, minHeight: 540)
         }
         .modelContainer(for: CleanupRun.self)

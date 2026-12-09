@@ -12,19 +12,23 @@ public struct ScanThresholds: Sendable, Equatable {
     public var nodeModulesAge: TimeInterval
     /// Smaller files are not checked for duplicates.
     public var duplicateMinimumBytes: Int64
+    /// App leftovers changed more recently than this are left alone: something still uses them.
+    public var leftoverMinimumAge: TimeInterval
 
     public init(
         largeFileBytes: Int64 = 500 * 1_000_000,
         oldFileAge: TimeInterval = 365 * 86_400,
         oldFileMinimumBytes: Int64 = 50 * 1_000_000,
         nodeModulesAge: TimeInterval = 90 * 86_400,
-        duplicateMinimumBytes: Int64 = 1_000_000
+        duplicateMinimumBytes: Int64 = 1_000_000,
+        leftoverMinimumAge: TimeInterval = 30 * 86_400
     ) {
         self.largeFileBytes = largeFileBytes
         self.oldFileAge = oldFileAge
         self.oldFileMinimumBytes = oldFileMinimumBytes
         self.nodeModulesAge = nodeModulesAge
         self.duplicateMinimumBytes = duplicateMinimumBytes
+        self.leftoverMinimumAge = leftoverMinimumAge
     }
 
     public static let standard = ScanThresholds()
@@ -36,6 +40,12 @@ public struct ScanContext: Sendable {
     public var temporaryDirectory: URL
     /// Where "Install macOS …" apps are looked for.
     public var applicationsDirectory: URL
+    /// Folders searched for installed apps (for app leftovers).
+    public var appSearchDirectories: [URL]
+    /// The system Library folder (`/Library`), for launch daemons.
+    public var systemLibraryDirectory: URL
+    /// Asks Launch Services whether an app is installed anywhere else.
+    public var appLocator: any AppLocating
     public var now: Date
     public var neverTouch: NeverTouchList
     public var exclusions: ExclusionList
@@ -59,12 +69,22 @@ public struct ScanContext: Sendable {
         thresholds: ScanThresholds = .standard,
         lastUsedDates: any LastUsedDateReading = SpotlightLastUsedDates(),
         simulators: any SimulatorListing = SimctlSimulatorListing(),
+        appSearchDirectories: [URL]? = nil,
+        systemLibraryDirectory: URL = URL(fileURLWithPath: "/Library", isDirectory: true),
+        appLocator: any AppLocating = LaunchServicesAppLocator(),
         ignoredBundleIDs: Set<String> = [],
         minimumTemporaryFileAge: TimeInterval = 3 * 24 * 60 * 60
     ) {
         self.homeDirectory = homeDirectory
         self.temporaryDirectory = temporaryDirectory
         self.applicationsDirectory = applicationsDirectory
+        self.appSearchDirectories = appSearchDirectories ?? [
+            applicationsDirectory,
+            homeDirectory.appending(path: "Applications", directoryHint: .isDirectory),
+            URL(fileURLWithPath: "/System/Applications", isDirectory: true),
+        ]
+        self.systemLibraryDirectory = systemLibraryDirectory
+        self.appLocator = appLocator
         self.now = now
         self.neverTouch = neverTouch
             ?? NeverTouchList(homeDirectory: homeDirectory, temporaryDirectory: temporaryDirectory)

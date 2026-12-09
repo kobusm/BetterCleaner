@@ -7,6 +7,7 @@ final class Fixture {
     var home: URL { root.appending(path: "home", directoryHint: .isDirectory) }
     var tmp: URL { root.appending(path: "tmp", directoryHint: .isDirectory) }
     var applications: URL { root.appending(path: "Applications", directoryHint: .isDirectory) }
+    var systemLibrary: URL { root.appending(path: "SystemLibrary", directoryHint: .isDirectory) }
 
     init() throws {
         root = FileManager.default.temporaryDirectory
@@ -34,6 +35,20 @@ final class Fixture {
         return url
     }
 
+    /// Creates `<name>.app` with an Info.plist in the fixture's Applications folder.
+    @discardableResult
+    func app(_ name: String, bundleID: String, in base: URL? = nil) throws -> URL {
+        let url = (base ?? applications).appending(path: "\(name).app", directoryHint: .isDirectory)
+        let contents = url.appending(path: "Contents", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let info: [String: Any] = ["CFBundleIdentifier": bundleID, "CFBundleName": name,
+                                   "CFBundleShortVersionString": "1.0"]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: contents.appending(path: "Info.plist"))
+        try Data(repeating: 1, count: 10_000).write(to: contents.appending(path: "binary"))
+        return url
+    }
+
     /// Sets the modification date of `url` and everything inside it.
     func age(_ url: URL, to date: Date) throws {
         let fm = FileManager.default
@@ -52,13 +67,17 @@ final class Fixture {
         ignoring: Set<String> = [],
         thresholds: ScanThresholds = .standard,
         lastUsed: [String: Date] = [:],
-        simulators: [SimulatorDevice] = []
+        simulators: [SimulatorDevice] = [],
+        installedElsewhere: Set<String> = []
     ) -> ScanContext {
         ScanContext(
             homeDirectory: home, temporaryDirectory: tmp, applicationsDirectory: applications,
             now: now, thresholds: thresholds,
             lastUsedDates: FixedLastUsedDates(lastUsed),
             simulators: FixedSimulatorListing(simulators),
+            appSearchDirectories: [applications],
+            systemLibraryDirectory: systemLibrary,
+            appLocator: FixedAppLocator(installedElsewhere),
             ignoredBundleIDs: ignoring
         )
     }

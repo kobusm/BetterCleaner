@@ -4,9 +4,9 @@ A personal macOS 14+ disk cleaner (SwiftUI, not sandboxed, direct download). `SP
 
 ## Current state
 
-- All seven v1 milestones in `SPEC.md` are written, **but the code has never been compiled**: it was written in a Linux container without a Swift compiler. Expect compile errors across the project.
-- **First job:** get `cd BetterCleanerKit && swift test` building and passing, then `xcodegen generate` and build the app in Xcode. Fix errors without weakening any safety check below. If a test's expectation looks wrong rather than the code, say so before changing the test.
-- Nothing has been run on a real Mac yet: Full Disk Access, the privileged helper (SMAppService, XPC, code-signing requirements), the menu bar extra and `scripts/build-dmg.sh` all need testing by hand.
+- All seven v1 milestones in `SPEC.md` are done. The package tests pass (`swift test`, 89 tests) and the app builds and launches, signed with team `Y273835UA7`.
+- Still to test by hand on a real Mac: Full Disk Access onboarding, the privileged helper (SMAppService, XPC, code-signing requirements), the menu bar extra, and `scripts/build-dmg.sh` (needs a Developer ID Application certificate, which isn't in the keychain yet).
+- App icon: `App/Assets.xcassets/AppIcon.appiconset`, drawn by `swift scripts/make-icon.swift`. Edit the script and re-run it rather than editing the PNGs.
 
 ## Build and test
 

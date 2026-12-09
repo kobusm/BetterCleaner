@@ -4,6 +4,9 @@ import SwiftData
 @main
 struct BetterCleanerApp: App {
     static let mainWindowID = "main"
+    // Hosted on Cloudflare Pages from site/ (see wrangler.toml).
+    static let supportURL = URL(string: "https://bettercleaner-app.pages.dev/")!
+    static let privacyURL = URL(string: "https://bettercleaner-app.pages.dev/privacy")!
 
     @State private var model = AppModel()
     @State private var uninstaller = UninstallerModel()
@@ -26,6 +29,10 @@ struct BetterCleanerApp: App {
                 Button("Quick Scan") { model.startScan(quick: true) }
                     .keyboardShortcut("r", modifiers: [.command, .shift])
                     .disabled(model.isScanning || model.isCleaning)
+            }
+            CommandGroup(replacing: .help) {
+                Link("BetterCleaner Support", destination: Self.supportURL)
+                Link("Privacy Policy", destination: Self.privacyURL)
             }
         }
 

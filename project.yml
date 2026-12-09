@@ -45,6 +45,9 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: BetterCleaner
+        # XcodeGen otherwise writes a fixed "1.0" / "1"; take both from the settings above.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.utilities
         NSHumanReadableCopyright: ""
     settings:

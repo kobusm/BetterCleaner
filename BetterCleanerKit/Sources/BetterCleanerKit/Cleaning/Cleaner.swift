@@ -1,0 +1,97 @@
+import Foundation
+
+/// Moves a file or folder to the Trash. A protocol so tests never touch the real Trash.
+public protocol Trasher: Sendable {
+    /// Returns where the item ended up in the Trash, if known.
+    func moveToTrash(_ url: URL) throws -> URL?
+}
+
+#if os(macOS)
+public struct FileManagerTrasher: Trasher {
+    public init() {}
+
+    public func moveToTrash(_ url: URL) throws -> URL? {
+        var resulting: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+        return resulting as URL?
+    }
+}
+#endif
+
+public struct CleanedFile: Sendable {
+    public let item: ScanItem
+    public let trashedURL: URL?
+}
+
+public struct CleanFailure: Sendable {
+    public let item: ScanItem
+    public let message: String
+}
+
+public struct CleanOutcome: Sendable {
+    public let date: Date
+    public let cleaned: [CleanedFile]
+    public let failures: [CleanFailure]
+
+    public var freedBytes: Int64 { cleaned.reduce(0) { $0 + $1.item.size } }
+}
+
+public enum CleanError: LocalizedError, Equatable {
+    case missing
+    case protected
+
+    public var errorDescription: String? {
+        switch self {
+        case .missing: "The item no longer exists."
+        case .protected: "The item is in a protected location and was left alone."
+        }
+    }
+}
+
+/// Moves approved items to the Trash. Never deletes anything outright.
+/// Every item is checked again right before it is moved.
+public struct Cleaner: Sendable {
+    let neverTouch: NeverTouchList
+    let trasher: any Trasher
+
+    public init(neverTouch: NeverTouchList, trasher: any Trasher) {
+        self.neverTouch = neverTouch
+        self.trasher = trasher
+    }
+
+    #if os(macOS)
+    public init(neverTouch: NeverTouchList) {
+        self.init(neverTouch: neverTouch, trasher: FileManagerTrasher())
+    }
+    #endif
+
+    /// Runs off the main actor. Stops early (keeping what was done) if the task is cancelled.
+    public func clean(
+        _ items: [ScanItem],
+        progress: (@Sendable (_ done: Int, _ total: Int) -> Void)? = nil
+    ) async -> CleanOutcome {
+        var cleaned: [CleanedFile] = []
+        var failures: [CleanFailure] = []
+
+        for (index, item) in items.enumerated() {
+            if Task.isCancelled { break }
+            do {
+                try validate(item.url)
+                let trashed = try trasher.moveToTrash(item.url)
+                cleaned.append(CleanedFile(item: item, trashedURL: trashed))
+            } catch {
+                failures.append(CleanFailure(item: item, message: error.localizedDescription))
+            }
+            progress?(index + 1, items.count)
+        }
+        return CleanOutcome(date: Date(), cleaned: cleaned, failures: failures)
+    }
+
+    func validate(_ url: URL) throws {
+        // attributesOfItem doesn't follow symlinks, so a dangling link still counts as present.
+        guard (try? FileManager.default.attributesOfItem(atPath: url.path)) != nil else {
+            throw CleanError.missing
+        }
+        guard !neverTouch.isProtected(url) else { throw CleanError.protected }
+    }
+}

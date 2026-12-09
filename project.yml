@@ -1,0 +1,52 @@
+# XcodeGen spec. Generate the Xcode project with:  xcodegen generate
+name: BetterCleaner
+
+options:
+  bundleIdPrefix: com.bettercleaner
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+packages:
+  BetterCleanerKit:
+    path: BetterCleanerKit
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  BetterCleaner:
+    type: application
+    platform: macOS
+    sources:
+      - path: App
+    dependencies:
+      - package: BetterCleanerKit
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: BetterCleaner
+        LSApplicationCategoryType: public.app-category.utilities
+        NSHumanReadableCopyright: ""
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.bettercleaner.app
+        # Not sandboxed on purpose: a sandboxed app can't scan ~/Library or system folders.
+        ENABLE_APP_SANDBOX: NO
+        ENABLE_HARDENED_RUNTIME: YES
+        CODE_SIGN_STYLE: Automatic
+        # Set your Apple team here (or in Xcode › Signing & Capabilities) so the
+        # signature stays stable between builds and Full Disk Access keeps working.
+        DEVELOPMENT_TEAM: ""
+
+schemes:
+  BetterCleaner:
+    build:
+      targets:
+        BetterCleaner: all
+    test:
+      targets:
+        - package: BetterCleanerKit/BetterCleanerKitTests

@@ -34,3 +34,11 @@ footer {
   color: var(--muted); font-size: .9rem;
 }
 footer a { color: var(--muted); }
+.download { margin: 1.75rem 0; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+.download span { color: var(--muted); font-size: .9rem; }
+.button {
+  display: inline-block; background: var(--accent); color: #fff; text-decoration: none;
+  font-weight: 600; padding: .65rem 1.2rem; border-radius: 10px;
+}
+.button:hover { filter: brightness(1.1); }
+@media (prefers-color-scheme: dark) { .button { color: #101014; } }

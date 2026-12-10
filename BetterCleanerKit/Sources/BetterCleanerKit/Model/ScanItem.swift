@@ -131,3 +131,15 @@ public struct ScanItem: Identifiable, Hashable, Sendable {
     /// True for the locked, kept copy of a duplicate group.
     public var isKeptDuplicate: Bool { duplicateGroup != nil && duplicateOf == nil }
 }
+
+extension ScanItem {
+    /// The name to show in lists. A folder named after its app's bundle ID ("com.apple.Safari")
+    /// reads better as the app's name ("Safari"); any other name the provider chose
+    /// ("iOS 18.2 (22C152)", "MyApp (DerivedData)") is kept, even when the item has an owner app.
+    public func title(appName: String?) -> String {
+        guard let appName, let bundleID = ownerBundleID,
+              displayName.caseInsensitiveCompare(bundleID) == .orderedSame
+        else { return displayName }
+        return appName
+    }
+}

@@ -324,10 +324,7 @@ final class AppModel {
 
     /// Shows the app's own name for a bundle-ID folder ("com.google.Chrome" → "Google Chrome").
     func displayName(for item: ScanItem) -> String {
-        guard let bundleID = item.ownerBundleID, let name = AppNames.name(forBundleID: bundleID) else {
-            return item.displayName
-        }
-        return name
+        item.title(appName: item.ownerBundleID.flatMap(AppNames.name(forBundleID:)))
     }
 }
 

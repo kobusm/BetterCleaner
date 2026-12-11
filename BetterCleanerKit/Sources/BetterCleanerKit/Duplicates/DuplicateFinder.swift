@@ -40,10 +40,11 @@ public enum DuplicateFinder {
     public static let partialChunk = 64 * 1024
 
     public static func groups(in files: [DuplicateFile]) throws -> [DuplicateGroup] {
-        // Stage 0: drop extra names of the same inode.
+        // Stage 0: drop online-only files (reading them would download them) and extra names
+        // of the same inode.
         var seenInodes = Set<FileIdentity>()
         let unique = files.filter { file in
-            guard let identity = FileIdentity(file.url) else { return false }
+            guard !CloudFiles.isOnlineOnly(file.url), let identity = FileIdentity(file.url) else { return false }
             return seenInodes.insert(identity).inserted
         }
 

@@ -10,8 +10,10 @@ import Foundation
 ///   Files in a duplicate group are not also listed as installers or large files.
 ///
 /// Skipped: `~/Library` and `~/Applications` (other categories cover them), hidden files and
-/// folders, symlinks, protected and excluded paths, and package contents (a package such as
-/// `.app` counts as one file). Inside a git repository only `node_modules` is looked at.
+/// folders, symlinks, protected and excluded paths, package contents (a package such as
+/// `.app` counts as one file), and online-only files and folders (iCloud Drive's "Optimize Mac
+/// Storage" and the like): they use no local space, and reading one would download it.
+/// Inside a git repository only `node_modules` is looked at.
 public struct HomeFilesProvider: ScanProvider {
     public let categories: [CleanupCategory] = [.installers, .largeOldFiles, .duplicates, .developerJunk]
 
@@ -77,6 +79,8 @@ public struct HomeFilesProvider: ScanProvider {
                 let isPackage = values.isPackage == true
 
                 if isDirectory, !isPackage {
+                    // A folder whose listing is still in the cloud: listing it would download it.
+                    if CloudFiles.isOnlineOnly(child) { continue }
                     if context.neverTouch.blocksDescending(canonicalPath: path)
                         || context.exclusions.blocksDescending(canonicalPath: path) { continue }
                     if lowerName == "node_modules" {
@@ -110,7 +114,8 @@ public struct HomeFilesProvider: ScanProvider {
             let ext = url.pathExtension.lowercased()
 
             if !isPackage, values.isRegularFile == true,
-               let logical = values.fileSize, Int64(logical) >= context.thresholds.duplicateMinimumBytes {
+               let logical = values.fileSize, Int64(logical) >= context.thresholds.duplicateMinimumBytes,
+               !CloudFiles.isOnlineOnly(url) { // comparing contents would download it
                 duplicateCandidates.append(DuplicateFile(
                     url: url,
                     logicalSize: Int64(logical),

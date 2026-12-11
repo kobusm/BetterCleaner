@@ -53,6 +53,8 @@ public struct DiskScanner: Sendable {
     public func scan(context: ScanContext) -> AsyncStream<ScanEvent> {
         let providers = self.providers
         let categories = self.categories
+        // Never download online-only files while looking at them (see CloudFiles).
+        CloudFiles.preventDownloads()
         return AsyncStream { continuation in
             let task = Task.detached(priority: .userInitiated) {
                 var pending: [CleanupCategory: Int] = [:]

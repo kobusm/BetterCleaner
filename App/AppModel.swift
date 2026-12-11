@@ -46,6 +46,8 @@ final class AppModel {
     let ownBundleIDs = Set([Bundle.main.bundleIdentifier].compactMap { $0 })
 
     init() {
+        // Never download online-only (iCloud "Optimize Mac Storage") files while looking at them.
+        CloudFiles.preventDownloads()
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             workspaceObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
